@@ -14,7 +14,7 @@ func TestPasskeyAddURL(t *testing.T) {
 		RedirectURI:   "http://localhost:8765/callback",
 	}
 
-	got, err := passkeyAddURL(cfg)
+	got, err := PasskeyAddURL(cfg, "enrollment-state")
 	if err != nil {
 		t.Fatalf("passkeyAddURL returned error: %v", err)
 	}
@@ -40,5 +40,8 @@ func TestPasskeyAddURL(t *testing.T) {
 	}
 	if query.Get("redirect_uri") != cfg.RedirectURI {
 		t.Fatalf("redirect_uri = %q", query.Get("redirect_uri"))
+	}
+	if query.Get("state") != "enrollment-state" {
+		t.Fatalf("state = %q", query.Get("state"))
 	}
 }

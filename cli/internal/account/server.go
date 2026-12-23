@@ -46,6 +46,7 @@ type portal struct {
 	mu            sync.Mutex
 	authorization auth.Authorization
 	user          *accountSession
+	enrollment    *passkeyEnrollment
 }
 
 type accountSession struct {
@@ -152,6 +153,10 @@ func (p *portal) handler() http.Handler {
 	mux.HandleFunc("GET "+p.redirect.Path, p.callback)
 	mux.HandleFunc("GET /account", p.account)
 	mux.HandleFunc("POST /account/preferences", p.updatePreferences)
+	mux.HandleFunc("GET /account/passkeys", p.passkeysPage)
+	mux.HandleFunc("POST /account/passkeys/add", p.addPasskey)
+	mux.HandleFunc("POST /account/passkeys/confirm-remove", p.confirmRemovePasskey)
+	mux.HandleFunc("POST /account/passkeys/remove", p.removePasskey)
 	for _, name := range []string{"style.css", "logo.png", "background.png"} {
 		mux.HandleFunc("GET /account/"+name, func(w http.ResponseWriter, r *http.Request) {
 			http.ServeFileFS(w, r, assets, "web/"+name)
@@ -159,11 +164,15 @@ func (p *portal) handler() http.Handler {
 	}
 	mux.HandleFunc("POST /account/close", p.closeAccount)
 
+	formAction := "'self'"
+	if domain, err := url.Parse(p.cfg.CognitoDomain); err == nil && domain.Scheme == "https" && domain.Host != "" {
+		formAction += " " + domain.Scheme + "://" + domain.Host
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self'; form-action "+formAction+"; base-uri 'none'; frame-ancestors 'none'")
 		if r.Host != p.redirect.Host {
 			http.Error(w, "Invalid portal host.", http.StatusForbidden)
 			return
@@ -175,6 +184,11 @@ func (p *portal) handler() http.Handler {
 func (p *portal) callback(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	p.mu.Lock()
+	if p.authorization.State == "" && p.enrollment != nil {
+		p.mu.Unlock()
+		p.completePasskeyEnrollment(w, r)
+		return
+	}
 	if p.authorization.State == "" || subtle.ConstantTimeCompare([]byte(query.Get("state")), []byte(p.authorization.State)) != 1 {
 		p.mu.Unlock()
 		http.Error(w, "Invalid or expired account login request.", http.StatusBadRequest)
@@ -287,24 +301,24 @@ func (p *portal) renderAccount(w http.ResponseWriter, details accountDetails, cf
 	render(w, "account.html", data)
 }
 
-func (p *portal) authenticatedForm(w http.ResponseWriter, r *http.Request) bool {
-	_, ok := p.authenticated(r)
+func (p *portal) authenticatedForm(w http.ResponseWriter, r *http.Request) (accountSession, bool) {
+	user, ok := p.authenticated(r)
 	if !ok {
 		http.Error(w, "Account session required.", http.StatusUnauthorized)
-		return false
+		return accountSession{}, false
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
 	origin := r.Header.Get("Origin")
 	if (origin != "" && origin != "http://"+p.redirect.Host) || r.ParseForm() != nil ||
 		subtle.ConstantTimeCompare([]byte(r.PostForm.Get("csrf")), []byte(p.csrf)) != 1 {
 		http.Error(w, "Invalid account request.", http.StatusForbidden)
-		return false
+		return accountSession{}, false
 	}
-	return true
+	return user, true
 }
 
 func (p *portal) updatePreferences(w http.ResponseWriter, r *http.Request) {
-	if !p.authenticatedForm(w, r) {
+	if _, ok := p.authenticatedForm(w, r); !ok {
 		return
 	}
 
@@ -341,11 +355,12 @@ func (p *portal) updatePreferences(w http.ResponseWriter, r *http.Request) {
 }
 
 func (p *portal) closeAccount(w http.ResponseWriter, r *http.Request) {
-	if !p.authenticatedForm(w, r) {
+	if _, ok := p.authenticatedForm(w, r); !ok {
 		return
 	}
 	p.mu.Lock()
 	p.user = nil
+	p.enrollment = nil
 	p.mu.Unlock()
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,

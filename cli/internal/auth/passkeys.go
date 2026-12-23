@@ -12,7 +12,7 @@ import (
 )
 
 func OpenPasskeyEnrollment(cfg config.Config) (string, error) {
-	passkeyURL, err := passkeyAddURL(cfg)
+	passkeyURL, err := PasskeyAddURL(cfg, "")
 	if err != nil {
 		return "", err
 	}
@@ -118,7 +118,7 @@ func WaitForPasskeyResult(ctx context.Context, redirectURI string) (string, erro
 	}
 }
 
-func passkeyAddURL(cfg config.Config) (string, error) {
+func PasskeyAddURL(cfg config.Config, state string) (string, error) {
 	base, err := url.Parse(cfg.CognitoDomain + "/passkeys/add")
 	if err != nil {
 		return "", fmt.Errorf("build passkey URL: %w", err)
@@ -127,6 +127,9 @@ func passkeyAddURL(cfg config.Config) (string, error) {
 	query := base.Query()
 	query.Set("client_id", cfg.ClientID)
 	query.Set("redirect_uri", cfg.RedirectURI)
+	if state != "" {
+		query.Set("state", state)
+	}
 	base.RawQuery = query.Encode()
 
 	return base.String(), nil

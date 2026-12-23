@@ -165,6 +165,40 @@ footer {
 .secondary-button { background: #fff; color: #0b203a; border-color: #d1dce4; }
 .secondary-button:hover { background: #f2f6f8; border-color: #a9bdc8; }
 
+.link-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+}
+
+.account-email { margin: 6px 0 0; color: #526274; font-size: 14px; overflow-wrap: anywhere; }
+.passkey-list { list-style: none; margin: 0; padding: 0; border: 1px solid #dce4e9; border-radius: 8px; }
+.passkey-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 15px 16px; }
+.passkey-row + .passkey-row { border-top: 1px solid #e2e8ed; }
+.passkey-name { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.passkey-date { display: block; margin-top: 3px; color: #526274; font-size: 12px; }
+.passkey-empty { padding: 18px 16px; margin: 0; border: 1px solid #dce4e9; border-radius: 8px; color: #526274; font-size: 14px; }
+.remove-button {
+    padding: 7px 11px;
+    border: 1px solid #d7b7b5;
+    border-radius: 6px;
+    background: #fff;
+    color: #a92520;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.remove-button:hover { background: #fff0ee; }
+.remove-button:focus-visible { outline: 3px solid #b74941; outline-offset: 3px; }
+.passkey-confirmation { padding: 16px; border: 1px solid #dce4e9; border-radius: 8px; overflow-wrap: anywhere; }
+.passkey-explanation { margin: 18px 0; color: #526274; font-size: 14px; }
+.danger-button { background: #a92520; border-color: #a92520; }
+.danger-button:hover { background: #881c18; border-color: #881c18; }
+.back-button { margin-top: 12px; }
+.preference-message + .account-section { margin-top: 18px; }
+
 footer p {
     margin: 13px 0 0;
     color: #627383;

@@ -248,9 +248,17 @@ id_ed25519-cert.pub         0644
 
 ## Account Portal
 
-Run `trustssh account` to open the local browser portal. Sign in through Cognito to view your account details and edit your local SSH preferences. The account portal uses the configured loopback callback address and requests the account management OAuth scope (`aws.cognito.signin.user.admin`).
+To access the account portal, run:
+
+```bash 
+trustssh account
+```
+
+Sign in through Cognito to view your account details and edit your local SSH preferences. The account portal uses the configured loopback callback address and requests the account management OAuth scope (`aws.cognito.signin.user.admin`).
 
 The read-only account details are retrieved from Cognito whenever the account page is loaded. They include the account ID, email address, verification status and username where applicable. The portal uses the signed-in user's access token for this request.
+
+Select **Manage passkeys** to list registered passkeys, view their registration dates, register a new passkey through Cognito managed login, or remove a passkey after confirmation. The portal returns to the passkey list after enrolment and verifies that a new credential is registered to the signed-in account.
 
 Set the default certificate duration in minutes and choose whether to use TrustSSH as your default SSH key. Select **Save preferences** to persist these settings in `~/.trustssh/config.json`. Changing the key preference adds or removes the TrustSSH managed block in `~/.ssh/config`.
 
