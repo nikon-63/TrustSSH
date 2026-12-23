@@ -54,6 +54,7 @@ module "cognito" {
   access_token_validity  = var.cognito_access_token_validity_minutes
   id_token_validity      = var.cognito_id_token_validity_minutes
   refresh_token_validity = var.cognito_refresh_token_validity_days
+  oidc_providers         = var.oidc_providers
 }
 
 module "cognito_auth_domain" {

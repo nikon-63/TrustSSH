@@ -28,6 +28,17 @@ variable "cognito_domain_prefix" {
   default     = "trustssh-cli-prod"
 }
 
+variable "oidc_providers" {
+  description = "Optional OIDC identity providers, keyed by their Cognito provider name."
+  type = map(object({
+    issuer_url    = string
+    client_id     = string
+    client_secret = string
+  }))
+  sensitive = true
+  default   = {}
+}
+
 variable "callback_url" {
   description = "Loopback callback URL used by the CLI OAuth flow."
   type        = string
