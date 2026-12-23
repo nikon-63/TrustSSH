@@ -115,3 +115,39 @@ resource "aws_iam_role_policy_attachment" "users" {
   policy_arn = aws_iam_policy.users.arn
 }
 
+resource "aws_iam_role" "principals" {
+  name               = var.principals_role_name
+  assume_role_policy = data.aws_iam_policy_document.lambda_assume_role.json
+
+  tags = {
+    Project = var.project_name
+  }
+}
+
+resource "aws_iam_role_policy_attachment" "principals_basic_execution" {
+  role       = aws_iam_role.principals.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+}
+
+data "aws_iam_policy_document" "principals" {
+  statement {
+    sid       = "ReadUserMapping"
+    actions   = ["dynamodb:GetItem"]
+    resources = [var.user_mapping_table_arn]
+  }
+}
+
+resource "aws_iam_policy" "principals" {
+  name        = "${var.principals_role_name}-policy"
+  description = "Read-only access to TrustSSH user mappings."
+  policy      = data.aws_iam_policy_document.principals.json
+
+  tags = {
+    Project = var.project_name
+  }
+}
+
+resource "aws_iam_role_policy_attachment" "principals" {
+  role       = aws_iam_role.principals.name
+  policy_arn = aws_iam_policy.principals.arn
+}

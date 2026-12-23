@@ -163,6 +163,18 @@ variable "signer_lambda_function_name" {
   default     = "trustssh-signer"
 }
 
+variable "principals_lambda_function_name" {
+  description = "Name of the read-only principals Lambda function."
+  type        = string
+  default     = "trustssh-principals"
+}
+
+variable "principals_lambda_role_name" {
+  description = "Name of the IAM role used by the principals Lambda."
+  type        = string
+  default     = "trustssh-principals-role"
+}
+
 variable "api_gateway_name" {
   description = "Name of the TrustSSH HTTP API."
   type        = string

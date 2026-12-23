@@ -32,3 +32,13 @@ variable "signer_invoke_arn" {
   description = "Invoke ARN of the signer Lambda function."
   type        = string
 }
+
+variable "principals_function_name" {
+  description = "Name of the principals Lambda function."
+  type        = string
+}
+
+variable "principals_invoke_arn" {
+  description = "Invoke ARN of the principals Lambda function."
+  type        = string
+}

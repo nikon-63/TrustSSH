@@ -225,7 +225,28 @@ The certificate is saved to:
 ~/.trustssh/id_ed25519-cert.pub
 ```
 
-## Lambda Decision Logic
+## Retrieve Authorised SSH Principals
+
+The `GET /me/principals` route returns the currently authenticated user's authorised SSH principals directly from their enabled DynamoDB mapping. It invokes the dedicated `trustssh-principals` Lambda through the Cognito JWT authorizer and requires the account management OAuth scope (`aws.cognito.signin.user.admin`). The Lambda has a dedicated execution role with `dynamodb:GetItem` access to the user mappings table and standard CloudWatch logging permissions.
+
+```http
+GET /me/principals
+Authorization: Bearer <cognito access token>
+```
+
+The Lambda reads the mapping using the authenticated Cognito subject (`sub`) as the partition key and performs a strongly consistent read. The request requires no body or user identifier.
+
+The successful response contains the allowed principals.
+
+```json
+{
+  "principals": ["ubuntu", "developer"]
+}
+```
+
+When the mapping is missing, disabled or has no principals, the endpoint returns `200 OK` with an empty `principals` array. The endpoint performs a read-only lookup, so no certificate is issued and no certificate issuance audit event is created.
+
+## Certificate Issuance Decision Logic
 
 ```mermaid
 flowchart TD
@@ -318,7 +339,7 @@ The CLI does not run SSH. OpenSSH automatically pairs:
 | --- | --- | --- | --- |
 | PKCE verifier | CLI | Cognito token endpoint | Never sent in the browser authorization request |
 | Authorization code | Cognito | CLI localhost callback | Exchanged once for tokens |
-| Access token | Cognito | CLI, API Gateway | Used as bearer token for `/issue-cert` |
+| Access token | Cognito | CLI, API Gateway | Used as bearer token for `/issue-cert` and `/me/principals` |
 | ID token | Cognito | CLI local token file | Decoded locally for display |
 | SSH private key | CLI local machine | Local filesystem only | Never sent to AWS |
 | SSH public key | CLI local machine | Signer Lambda | Sent in `/issue-cert` request |

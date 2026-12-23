@@ -13,6 +13,11 @@ variable "users_role_name" {
   type        = string
 }
 
+variable "principals_role_name" {
+  description = "Name of the IAM role used by the principals Lambda."
+  type        = string
+}
+
 variable "cognito_user_pool_arn" {
   description = "ARN of the Cognito User Pool."
   type        = string

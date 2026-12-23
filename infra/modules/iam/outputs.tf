@@ -18,3 +18,8 @@ output "users_role_name" {
   value       = aws_iam_role.users.name
 }
 
+output "principals_role_arn" {
+  description = "ARN of the principals Lambda IAM role."
+  value       = aws_iam_role.principals.arn
+}
+

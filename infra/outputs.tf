@@ -63,6 +63,11 @@ output "issue_certificate_url" {
   value       = "${module.route53.api_base_url}${var.issue_certificate_route_path}"
 }
 
+output "principals_url" {
+  description = "URL for retrieving the authenticated user's authorised SSH principals."
+  value       = "${module.route53.api_base_url}/me/principals"
+}
+
 output "cli_config_url" {
   description = "URL for the static TrustSSH CLI configuration document."
   value       = "${module.route53.api_base_url}/config.json"
@@ -81,6 +86,11 @@ output "ca_public_key_url" {
 output "signer_lambda_function_name" {
   description = "Name of the signer Lambda function."
   value       = module.lambda_signer.function_name
+}
+
+output "principals_lambda_function_name" {
+  description = "Name of the principals Lambda function."
+  value       = module.lambda_principals.function_name
 }
 
 output "ca_private_key_parameter_name" {

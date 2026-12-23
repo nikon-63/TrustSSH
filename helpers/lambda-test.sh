@@ -9,6 +9,7 @@ TEST_TARGETS=(
     "lambda/users/add"
     "lambda/users/remove"
     "lambda/signer"
+    "lambda/principals"
 )
 
 echo "Setting up Python virtual environment"
