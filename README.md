@@ -223,12 +223,10 @@ TrustSSH is designed so that the user's private key never leaves their machine.
 
 Each SSH server must be configured to trust the TrustSSH CA public key before users can log in with TrustSSH-issued SSH certificates.
 
-The recommended method is the automatic bootstrap installer: 
-- Replace the `TRUSTSSH_ENDPOINT` value with your deployed TrustSSH API URL.
+The recommended method is the automatic bootstrap installer. Set the endpoint inline; sudo passes it to the installer explicitly:
 
 ```bash
-export TRUSTSSH_ENDPOINT="https://trustssh.example.com"
-curl --proto '=https' --tlsv1.2 -sSfL https://raw.githubusercontent.com/nikon-63/TrustSSH/main/helpers/bootstrap-install.sh | sudo -E bash
+TRUSTSSH_ENDPOINT="https://trustssh.example.com" curl --proto '=https' --tlsv1.2 -sSfL https://raw.githubusercontent.com/nikon-63/TrustSSH/main/helpers/bootstrap-install.sh | sudo TRUSTSSH_ENDPOINT="https://trustssh.example.com" bash
 ```
 
 For manual provisioning instructions, see the [SSH Server Provisioning Guide](docs/ssh-server-provisioning.md).
