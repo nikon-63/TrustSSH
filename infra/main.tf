@@ -54,6 +54,7 @@ module "cognito" {
   access_token_validity  = var.cognito_access_token_validity_minutes
   id_token_validity      = var.cognito_id_token_validity_minutes
   refresh_token_validity = var.cognito_refresh_token_validity_days
+  oidc_providers         = var.oidc_providers
 }
 
 module "cognito_auth_domain" {
@@ -105,6 +106,7 @@ module "iam" {
   project_name                 = var.project_name
   signer_role_name             = var.signer_lambda_role_name
   users_role_name              = var.users_lambda_role_name
+  federated_users_role_name    = var.federated_users_lambda_role_name
   principals_role_name         = var.principals_lambda_role_name
   cognito_user_pool_arn        = module.cognito.user_pool_arn
   user_mapping_table_arn       = module.dynamodb.user_mapping_table_arn
@@ -129,13 +131,18 @@ module "lambda_signer" {
 module "lambda_users" {
   source = "./modules/lambda_users"
 
-  project_name            = var.project_name
-  add_function_name       = var.users_lambda_add_function_name
-  remove_function_name    = var.users_lambda_remove_function_name
-  source_dir              = "${path.module}/../lambda/users"
-  role_arn                = module.iam.users_role_arn
-  cognito_user_pool_id    = module.cognito.user_pool_id
-  user_mapping_table_name = module.dynamodb.user_mapping_table_name
+  project_name                   = var.project_name
+  add_function_name              = var.users_lambda_add_function_name
+  remove_function_name           = var.users_lambda_remove_function_name
+  source_dir                     = "${path.module}/../lambda/users"
+  role_arn                       = module.iam.users_role_arn
+  cognito_user_pool_id           = module.cognito.user_pool_id
+  user_mapping_table_name        = module.dynamodb.user_mapping_table_name
+  federated_role_arn             = module.iam.federated_users_role_arn
+  add_federated_function_name    = var.users_lambda_add_federated_function_name
+  remove_federated_function_name = var.users_lambda_remove_federated_function_name
+  default_duration_seconds       = var.default_certificate_duration_seconds
+  max_duration_seconds           = var.max_certificate_duration_seconds
 }
 
 module "lambda_principals" {

@@ -115,6 +115,49 @@ resource "aws_iam_role_policy_attachment" "users" {
   policy_arn = aws_iam_policy.users.arn
 }
 
+resource "aws_iam_role" "federated_users" {
+  name               = var.federated_users_role_name
+  assume_role_policy = data.aws_iam_policy_document.lambda_assume_role.json
+
+  tags = {
+    Project = var.project_name
+  }
+}
+
+resource "aws_iam_role_policy_attachment" "federated_users_basic_execution" {
+  role       = aws_iam_role.federated_users.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+}
+
+data "aws_iam_policy_document" "federated_users" {
+  statement {
+    sid       = "ReadCognitoUsers"
+    actions   = ["cognito-idp:ListUsers", "cognito-idp:AdminGetUser"]
+    resources = [var.cognito_user_pool_arn]
+  }
+
+  statement {
+    sid       = "UpdateUserMappings"
+    actions   = ["dynamodb:UpdateItem"]
+    resources = [var.user_mapping_table_arn]
+  }
+}
+
+resource "aws_iam_policy" "federated_users" {
+  name        = "${var.federated_users_role_name}-policy"
+  description = "Read federated Cognito profiles and manage TrustSSH SSH access."
+  policy      = data.aws_iam_policy_document.federated_users.json
+
+  tags = {
+    Project = var.project_name
+  }
+}
+
+resource "aws_iam_role_policy_attachment" "federated_users" {
+  role       = aws_iam_role.federated_users.name
+  policy_arn = aws_iam_policy.federated_users.arn
+}
+
 resource "aws_iam_role" "principals" {
   name               = var.principals_role_name
   assume_role_policy = data.aws_iam_policy_document.lambda_assume_role.json

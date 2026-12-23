@@ -240,6 +240,7 @@ For manual provisioning instructions, see the [SSH Server Provisioning Guide](do
 | Document | Description |
 |---|---|
 | [AWS deployment](docs/aws-deployment.md) | Deploy the Cognito, Lambda, API Gateway, DynamoDB, and related AWS infrastructure. |
+| [External users and OIDC federation](docs/external-users.md) | Configure external identity providers for TrustSSH. |
 | [CLI deployment](docs/cli-deployment.md) | Build, configure, and use the TrustSSH CLI. |
 | [CLI Installation Using Homebrew](docs/cli-brew-install.md) | TrustSSH brew installation. |
 | [Request flow](docs/request-flow.md) | Detailed explanation of the authentication and certificate signing flow. |

@@ -28,6 +28,17 @@ variable "cognito_domain_prefix" {
   default     = "trustssh-cli-prod"
 }
 
+variable "oidc_providers" {
+  description = "Optional OIDC identity providers, keyed by their Cognito provider name."
+  type = map(object({
+    issuer_url    = string
+    client_id     = string
+    client_secret = string
+  }))
+  sensitive = true
+  default   = {}
+}
+
 variable "callback_url" {
   description = "Loopback callback URL used by the CLI OAuth flow."
   type        = string
@@ -155,6 +166,24 @@ variable "users_lambda_role_name" {
   description = "Name of the IAM role used by the users Lambda."
   type        = string
   default     = "trustssh-users-role"
+}
+
+variable "users_lambda_add_federated_function_name" {
+  description = "Name of the federated user access grant Lambda."
+  type        = string
+  default     = "trustssh-users-add-federated"
+}
+
+variable "users_lambda_remove_federated_function_name" {
+  description = "Name of the federated user access revocation Lambda."
+  type        = string
+  default     = "trustssh-users-remove-federated"
+}
+
+variable "federated_users_lambda_role_name" {
+  description = "Name of the IAM role used by federated user management Lambdas."
+  type        = string
+  default     = "trustssh-users-federated-role"
 }
 
 variable "signer_lambda_function_name" {

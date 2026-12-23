@@ -32,3 +32,28 @@ variable "user_mapping_table_name" {
   description = "Name of the DynamoDB user mapping table."
   type        = string
 }
+
+variable "federated_role_arn" {
+  description = "ARN of the IAM role used by the federated user management Lambdas."
+  type        = string
+}
+
+variable "add_federated_function_name" {
+  description = "Name of the federated access grant Lambda."
+  type        = string
+}
+
+variable "remove_federated_function_name" {
+  description = "Name of the federated access revocation Lambda."
+  type        = string
+}
+
+variable "default_duration_seconds" {
+  description = "Default maximum certificate duration for a new mapping."
+  type        = number
+}
+
+variable "max_duration_seconds" {
+  description = "Global maximum certificate duration."
+  type        = number
+}

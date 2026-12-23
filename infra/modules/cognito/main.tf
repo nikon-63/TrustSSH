@@ -51,6 +51,27 @@ resource "aws_cognito_user_pool" "this" {
   }
 }
 
+resource "aws_cognito_identity_provider" "oidc" {
+  for_each = nonsensitive(toset(keys(var.oidc_providers)))
+
+  user_pool_id  = aws_cognito_user_pool.this.id
+  provider_name = each.key
+  provider_type = "OIDC"
+
+  provider_details = {
+    oidc_issuer               = var.oidc_providers[each.key].issuer_url
+    client_id                 = var.oidc_providers[each.key].client_id
+    client_secret             = var.oidc_providers[each.key].client_secret
+    authorize_scopes          = "openid email profile"
+    attributes_request_method = "GET"
+  }
+
+  attribute_mapping = {
+    email          = "email"
+    email_verified = "email_verified"
+  }
+}
+
 resource "aws_cognito_user_pool_client" "cli" {
   name         = var.app_client_name
   user_pool_id = aws_cognito_user_pool.this.id
@@ -61,7 +82,7 @@ resource "aws_cognito_user_pool_client" "cli" {
   allowed_oauth_scopes                 = ["openid", "email", "profile", "aws.cognito.signin.user.admin"]
   callback_urls                        = var.callback_urls
   logout_urls                          = var.logout_urls
-  supported_identity_providers         = ["COGNITO"]
+  supported_identity_providers         = concat(["COGNITO"], [for provider in aws_cognito_identity_provider.oidc : provider.provider_name])
 
   access_token_validity  = var.access_token_validity
   id_token_validity      = var.id_token_validity
