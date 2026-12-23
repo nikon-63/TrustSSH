@@ -110,6 +110,15 @@ func TestUsageTextIncludesLongDurationFlag(t *testing.T) {
 	}
 }
 
+func TestAccountUsage(t *testing.T) {
+	if !strings.Contains(usageText(), "trustssh account") {
+		t.Fatal("usage text is missing the account command")
+	}
+	if err := Execute([]string{"account", "extra"}); err == nil || err.Error() != "usage: trustssh account" {
+		t.Fatalf("unexpected account usage error: %v", err)
+	}
+}
+
 func TestParseMinutesToSeconds(t *testing.T) {
 	got, err := parseMinutesToSeconds("25")
 	if err != nil {

@@ -38,6 +38,11 @@ func Execute(args []string) error {
 			return fmt.Errorf("usage: trustssh logout")
 		}
 		return Logout()
+	case "account":
+		if len(args) != 1 {
+			return fmt.Errorf("usage: trustssh account")
+		}
+		return Account()
 	case "help", "-h", "--help":
 		return usage()
 	default:
@@ -58,6 +63,7 @@ func usageText() string {
   trustssh configure --passkey-add
   trustssh login [-d|--duration minutes]
   trustssh logout
+  trustssh account
 
 Version: %s`, Version)
 }

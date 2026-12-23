@@ -1,0 +1,98 @@
+:root {
+    color-scheme: light;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: #17243a;
+    background: #f4f6f9;
+    font-size: 16px;
+    line-height: 1.5;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+
+.topbar {
+    background: #fff;
+    border-bottom: 1px solid #dde3eb;
+}
+
+.bar-inner {
+    max-width: 920px;
+    min-height: 72px;
+    margin: 0 auto;
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.brand {
+    color: #182a44;
+    font-size: 23px;
+    font-weight: 750;
+    letter-spacing: -0.9px;
+    text-decoration: none;
+}
+
+.brand span { color: #245eb9; }
+
+.button {
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    padding: 8px 15px;
+    background: #fff;
+    color: #23354e;
+    font: inherit;
+    font-weight: 550;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.button:hover { background: #f1f5fa; }
+.button:focus-visible, a:focus-visible { outline: 3px solid #5385d0; outline-offset: 3px; }
+
+main {
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 48px 24px;
+}
+
+.page-heading { margin-bottom: 28px; }
+h1 { margin: 0 0 6px; font-size: 32px; line-height: 1.2; letter-spacing: -0.8px; }
+p { margin: 0; color: #56677e; }
+
+.card {
+    background: #fff;
+    border: 1px solid #dce3ec;
+    border-radius: 10px;
+    box-shadow: 0 2px 5px #14274308;
+    padding: 24px;
+    margin-bottom: 20px;
+}
+
+h2 { margin: 0 0 12px; font-size: 18px; letter-spacing: -0.25px; }
+dl { margin: 0; }
+
+.detail-row {
+    display: grid;
+    grid-template-columns: minmax(180px, 1fr) minmax(0, 1fr);
+    gap: 20px;
+    padding: 16px 0;
+    border-top: 1px solid #e6ebf1;
+    align-items: center;
+}
+
+.detail-row:last-child { padding-bottom: 0; }
+dt { color: #52637b; font-size: 14px; }
+dd { margin: 0; font-weight: 550; overflow-wrap: anywhere; text-align: right; }
+.identifier { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; }
+footer { color: #64748b; font-size: 13px; padding: 4px 0; }
+
+@media (max-width: 560px) {
+    .bar-inner { padding: 12px 16px; }
+    main { padding: 30px 16px; }
+    h1 { font-size: 27px; }
+    .card { padding: 18px; }
+    .detail-row { grid-template-columns: 1fr; gap: 4px; }
+    dd { text-align: left; }
+}

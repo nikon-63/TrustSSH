@@ -95,6 +95,7 @@ trustssh configure --set-default-key true|false
 trustssh configure --passkey-add
 trustssh login
 trustssh logout
+trustssh account
 ```
 
 ### `trustssh configure <base-url>`
@@ -203,6 +204,10 @@ It does **not** remove the SSH key pair.
 ### `trustssh configure --passkey-add`
 
 Registers a passkey for the current user where passkey support is enabled by the deployed authentication flow.
+
+### `trustssh account`
+
+TODO
 
 ---
 

@@ -44,7 +44,7 @@ sequenceDiagram
     Browser->>Cognito: GET auth.trustssh.aws.teb2.co.uk/oauth2/authorize
     Cognito-->>Browser: Email OTP or passkey challenge
     User->>Cognito: Authenticate
-    Cognito-->>Browser: Redirect to http://localhost:8765/callback?code=...&state=...
+    Cognito-->>Browser: Redirect to http://127.0.0.1:8765/callback?code=...&state=...
     Browser->>CLI: GET /callback with auth code and state
     CLI->>CLI: Verify returned state
     CLI->>TokenEndpoint: POST /oauth2/token with code and PKCE verifier
@@ -57,7 +57,7 @@ The authorization request contains:
 ```text
 response_type=code
 client_id=<cognito client id>
-redirect_uri=http://localhost:8765/callback
+redirect_uri=http://127.0.0.1:8765/callback
 scope=openid email profile
 code_challenge=<PKCE challenge>
 code_challenge_method=S256
@@ -70,7 +70,7 @@ The token exchange request is form-encoded:
 grant_type=authorization_code
 client_id=<cognito client id>
 code=<authorization code>
-redirect_uri=http://localhost:8765/callback
+redirect_uri=http://127.0.0.1:8765/callback
 code_verifier=<PKCE verifier>
 ```
 

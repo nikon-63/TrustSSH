@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Account · TrustSSH</title>
+    <link rel="stylesheet" href="/account/style.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="bar-inner">
+            <a class="brand" href="/account">Trust<span>SSH</span></a>
+            <form method="post" action="/account/close">
+                <input type="hidden" name="csrf" value="{{.CSRF}}">
+                <button type="submit" class="button">Close portal</button>
+            </form>
+        </div>
+    </header>
+    <main>
+        <div class="page-heading">
+            <h1>Your account</h1>
+            <p>Signed in through TrustSSH.</p>
+        </div>
+        <section class="card" aria-labelledby="profile-heading">
+            <h2 id="profile-heading">Account details</h2>
+            <dl>
+                <div class="detail-row">
+                    <dt>Email address</dt>
+                    <dd>{{if .Claims.Email}}{{.Claims.Email}}{{else}}Unavailable{{end}}</dd>
+                </div>
+                <div class="detail-row">
+                    <dt>Account ID</dt>
+                    <dd class="identifier">{{.Claims.Subject}}</dd>
+                </div>
+            </dl>
+        </section>
+        <section class="card" aria-labelledby="preferences-heading">
+            <h2 id="preferences-heading">SSH preferences</h2>
+            <dl>
+                <div class="detail-row">
+                    <dt>Default certificate duration</dt>
+                    <dd>{{.DurationMinutes}} minutes</dd>
+                </div>
+                <div class="detail-row">
+                    <dt>Use TrustSSH as default SSH key</dt>
+                    <dd>{{if .SetDefaultKey}}Enabled{{else}}Disabled{{end}}</dd>
+                </div>
+            </dl>
+        </section>
+        <footer>Local account session · Closes automatically after 15 minutes.</footer>
+    </main>
+</body>
+</html>

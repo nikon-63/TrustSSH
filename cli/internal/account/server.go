@@ -1,0 +1,261 @@
+package account
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"embed"
+	"errors"
+	"fmt"
+	"html/template"
+	"net"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/nikon-63/TrustSSH/cli/internal/auth"
+	"github.com/nikon-63/TrustSSH/cli/internal/config"
+)
+
+const (
+	accountScope   = "openid email profile aws.cognito.signin.user.admin"
+	portalLifetime = 15 * time.Minute
+	sessionCookie  = "trustssh_account"
+)
+
+//go:embed web/*
+var assets embed.FS
+
+var pages = template.Must(template.ParseFS(assets, "web/*.html"))
+
+type portal struct {
+	cfg      config.Config
+	redirect *url.URL
+	close    context.CancelFunc
+	session  string
+	csrf     string
+
+	mu            sync.Mutex
+	authorization auth.Authorization
+	claims        *auth.Claims
+}
+
+func Run(ctx context.Context, cfg config.Config) error {
+	return run(ctx, cfg, auth.OpenBrowser)
+}
+
+func run(ctx context.Context, cfg config.Config, openBrowser func(string) error) error {
+	domain, err := url.Parse(cfg.CognitoDomain)
+	if err != nil || domain.Scheme != "https" || domain.Hostname() == "" || domain.User != nil {
+		return errors.New("account authentication requires an HTTPS Cognito domain")
+	}
+	redirect, err := callbackURL(cfg.RedirectURI)
+	if err != nil {
+		return err
+	}
+	authorization, err := auth.NewAuthorization(cfg, accountScope, "login")
+	if err != nil {
+		return err
+	}
+	listener, err := net.Listen("tcp", redirect.Host)
+	if err != nil {
+		return fmt.Errorf("start account portal on %s: %w", redirect.Host, err)
+	}
+	if !listener.Addr().(*net.TCPAddr).IP.IsLoopback() {
+		listener.Close()
+		return errors.New("account portal listener must use a loopback address")
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, portalLifetime)
+	defer cancel()
+	p := newPortal(cfg, redirect, authorization, cancel)
+	server := &http.Server{
+		Handler:           p.handler(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      20 * time.Second,
+		IdleTimeout:       30 * time.Second,
+	}
+	defer server.Close()
+
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- server.Serve(listener) }()
+
+	fmt.Printf("Account portal listening on http://%s/account\n", redirect.Host)
+	fmt.Println("Opening browser for Cognito login...")
+	fmt.Println("Close the portal in your browser or press Ctrl+C to exit.")
+	if err := openBrowser(authorization.URL); err != nil {
+		fmt.Println(err)
+	}
+
+	select {
+	case err := <-serveErr:
+		if !errors.Is(err, http.ErrServerClosed) {
+			return fmt.Errorf("serve account portal: %w", err)
+		}
+	case <-ctx.Done():
+		shutdownCtx, stop := context.WithTimeout(context.Background(), 2*time.Second)
+		defer stop()
+		if err := server.Shutdown(shutdownCtx); err != nil {
+			return fmt.Errorf("close account portal: %w", err)
+		}
+	}
+	fmt.Println("Account portal closed.")
+	return nil
+}
+
+func callbackURL(raw string) (*url.URL, error) {
+	redirect, err := url.Parse(raw)
+	if err != nil {
+		return nil, fmt.Errorf("parse account callback URL: %w", err)
+	}
+	port, err := strconv.Atoi(redirect.Port())
+	if redirect.Scheme != "http" || err != nil || port < 1 || port > 65535 ||
+		(redirect.Hostname() != "localhost" && !net.ParseIP(redirect.Hostname()).IsLoopback()) {
+		return nil, errors.New("account callback URL must use an HTTP loopback address and port")
+	}
+	if redirect.User != nil || redirect.RawQuery != "" || redirect.Fragment != "" ||
+		redirect.Path == "" || redirect.Path == "/account" || redirect.Path == "/account/style.css" || redirect.Path == "/account/close" ||
+		strings.ContainsAny(redirect.Path, "{} \t\r\n") {
+		return nil, errors.New("invalid account callback path")
+	}
+	return redirect, nil
+}
+
+func newPortal(cfg config.Config, redirect *url.URL, authorization auth.Authorization, close context.CancelFunc) *portal {
+	return &portal{
+		cfg:           cfg,
+		redirect:      redirect,
+		close:         close,
+		session:       rand.Text(),
+		csrf:          rand.Text(),
+		authorization: authorization,
+	}
+}
+
+func (p *portal) handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET "+p.redirect.Path, p.callback)
+	mux.HandleFunc("GET /account", p.account)
+	mux.HandleFunc("GET /account/style.css", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFileFS(w, r, assets, "web/style.css")
+	})
+	mux.HandleFunc("POST /account/close", p.closeAccount)
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+		if r.Host != p.redirect.Host {
+			http.Error(w, "Invalid portal host.", http.StatusForbidden)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
+}
+
+func (p *portal) callback(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	p.mu.Lock()
+	if p.authorization.State == "" || subtle.ConstantTimeCompare([]byte(query.Get("state")), []byte(p.authorization.State)) != 1 {
+		p.mu.Unlock()
+		http.Error(w, "Invalid or expired account login request.", http.StatusBadRequest)
+		return
+	}
+	verifier := p.authorization.Verifier
+	p.authorization = auth.Authorization{}
+	p.mu.Unlock()
+
+	if query.Get("error") != "" || query.Get("code") == "" {
+		http.Error(w, "Cognito login failed. Restart trustssh account to try again.", http.StatusBadRequest)
+		return
+	}
+	tokens, err := auth.ExchangeCode(p.cfg, query.Get("code"), verifier)
+	if err != nil {
+		http.Error(w, "Account login failed. Restart trustssh account to try again.", http.StatusBadGateway)
+		return
+	}
+	claims, err := auth.DecodeIDTokenClaims(tokens.IDToken)
+	if err != nil || claims.Subject == "" {
+		http.Error(w, "Could not read account details. Restart trustssh account to try again.", http.StatusBadGateway)
+		return
+	}
+
+	p.mu.Lock()
+	p.claims = &claims
+	p.mu.Unlock()
+	http.SetCookie(w, &http.Cookie{
+		Name:     sessionCookie,
+		Value:    p.session,
+		Path:     "/account",
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	})
+	http.Redirect(w, r, "/account", http.StatusSeeOther)
+}
+
+func (p *portal) authenticated(r *http.Request) (auth.Claims, bool) {
+	cookie, err := r.Cookie(sessionCookie)
+	if err != nil || subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(p.session)) != 1 {
+		return auth.Claims{}, false
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.claims == nil {
+		return auth.Claims{}, false
+	}
+	return *p.claims, true
+}
+
+func (p *portal) account(w http.ResponseWriter, r *http.Request) {
+	claims, ok := p.authenticated(r)
+	if !ok {
+		http.Error(w, "Sign in through trustssh account to access the portal.", http.StatusUnauthorized)
+		return
+	}
+	data := struct {
+		Claims          auth.Claims
+		DurationMinutes int
+		SetDefaultKey   bool
+		CSRF            string
+	}{claims, p.cfg.DefaultDurationSeconds / 60, p.cfg.SetDefaultKey, p.csrf}
+	w.Header().Set("Referrer-Policy", "same-origin")
+	render(w, "account.html", data)
+}
+
+func (p *portal) closeAccount(w http.ResponseWriter, r *http.Request) {
+	if _, ok := p.authenticated(r); !ok {
+		http.Error(w, "Account session required.", http.StatusUnauthorized)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	origin := r.Header.Get("Origin")
+	if (origin != "" && origin != "http://"+p.redirect.Host) || r.ParseForm() != nil ||
+		subtle.ConstantTimeCompare([]byte(r.PostForm.Get("csrf")), []byte(p.csrf)) != 1 {
+		http.Error(w, "Invalid account request.", http.StatusForbidden)
+		return
+	}
+	p.mu.Lock()
+	p.claims = nil
+	p.mu.Unlock()
+	http.SetCookie(w, &http.Cookie{
+		Name:     sessionCookie,
+		Path:     "/account",
+		MaxAge:   -1,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	})
+	render(w, "closed.html", nil)
+	p.close()
+}
+
+func render(w http.ResponseWriter, name string, data any) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if err := pages.ExecuteTemplate(w, name, data); err != nil {
+		http.Error(w, "Unable to display account page.", http.StatusInternalServerError)
+	}
+}

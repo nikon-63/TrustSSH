@@ -27,6 +27,7 @@ Run it directly:
 ./trustssh login
 ./trustssh login -d 30
 ./trustssh logout
+./trustssh account
 ```
 
 ## Install on PATH
@@ -87,7 +88,7 @@ You can also create `~/.trustssh/config.json` manually from Terraform outputs:
   "region": "eu-west-2",
   "cognito_domain": "https://trustssh-cli.auth.eu-west-2.amazoncognito.com",
   "client_id": "the-cognito-client-id",
-  "redirect_uri": "http://localhost:8765/callback",
+  "redirect_uri": "http://127.0.0.1:8765/callback",
   "api_base_url": "https://trustssh.demo.com",
   "default_duration_seconds": 1800,
   "set_default_key": true
@@ -205,7 +206,7 @@ The CLI will:
 
 ```text
 1. Open Cognito managed login in your browser.
-2. Receive the localhost callback on http://localhost:8765/callback.
+2. Receive the loopback callback on http://127.0.0.1:8765/callback.
 3. Exchange the auth code for Cognito tokens using PKCE.
 4. Save tokens to ~/.trustssh/tokens.json.
 5. Create or reuse ~/.trustssh/id_ed25519.
@@ -244,6 +245,12 @@ id_ed25519                  0600
 id_ed25519.pub              0644
 id_ed25519-cert.pub         0644
 ```
+
+## Account Portal
+
+Run `trustssh account` to open the local browser portal. Sign in through Cognito to view your account details and local SSH preferences. The account portal uses the configured loopback callback address and requests the account management OAuth scope (`aws.cognito.signin.user.admin`).
+
+Select **Close portal** or press Ctrl+C to close the server. The portal also closes automatically after 15 minutes.
 
 ## Logout
 
