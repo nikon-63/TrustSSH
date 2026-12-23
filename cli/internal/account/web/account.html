@@ -17,11 +17,21 @@
             <dl>
                 <div class="detail-row">
                     <dt>Email address</dt>
-                    <dd>{{if .Claims.Email}}{{.Claims.Email}}{{else}}Unavailable{{end}}</dd>
+                    <dd>{{if .Details.Email}}{{.Details.Email}}{{else}}Unavailable{{end}}</dd>
                 </div>
                 <div class="detail-row">
+                    <dt>Email verification</dt>
+                    <dd><span class="verification-status{{if eq .Details.EmailStatus "Verified"}} verified{{else if eq .Details.EmailStatus "Unverified"}} unverified{{end}}">{{.Details.EmailStatus}}</span></dd>
+                </div>
+                {{if and .Details.Username (ne .Details.Username .Details.Subject) (ne .Details.Username .Details.Email)}}
+                <div class="detail-row">
+                    <dt>Username</dt>
+                    <dd>{{.Details.Username}}</dd>
+                </div>
+                {{end}}
+                <div class="detail-row">
                     <dt>Account ID</dt>
-                    <dd class="identifier">{{.Claims.Subject}}</dd>
+                    <dd class="identifier">{{.Details.Subject}}</dd>
                 </div>
             </dl>
         </section>

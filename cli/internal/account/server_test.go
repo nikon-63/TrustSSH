@@ -11,9 +11,12 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider"
 	"github.com/nikon-63/TrustSSH/cli/internal/auth"
 	"github.com/nikon-63/TrustSSH/cli/internal/config"
 	"github.com/nikon-63/TrustSSH/cli/internal/sshconfig"
@@ -21,8 +24,35 @@ import (
 
 func TestAccountPortal(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	claims := base64.RawURLEncoding.EncodeToString([]byte(`{"sub":"user-123","email":"alice@example.com"}`))
+	claims := base64.RawURLEncoding.EncodeToString([]byte(`{"sub":"user-123","email":"old@example.com"}`))
+	var unverified atomic.Bool
+	var mismatchedSubject atomic.Bool
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Amz-Target") == "AWSCognitoIdentityProviderService.GetUser" {
+			var input cognitoidentityprovider.GetUserInput
+			if r.Method != http.MethodPost || json.NewDecoder(r.Body).Decode(&input) != nil || aws.ToString(input.AccessToken) != "secret-access-token" || r.Header.Get("Authorization") != "" {
+				http.Error(w, "invalid account details request", http.StatusBadRequest)
+				return
+			}
+			verified := "true"
+			if unverified.Load() {
+				verified = "false"
+			}
+			subject := "user-123"
+			if mismatchedSubject.Load() {
+				subject = "another-user"
+			}
+			w.Header().Set("Content-Type", "application/x-amz-json-1.0")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"Username": "alice",
+				"UserAttributes": []map[string]string{
+					{"Name": "sub", "Value": subject},
+					{"Name": "email", "Value": "alice@example.com"},
+					{"Name": "email_verified", "Value": verified},
+				},
+			})
+			return
+		}
 		if r.URL.Path != "/oauth2/token" || r.FormValue("code") != "valid-code" || r.FormValue("code_verifier") != "verifier" {
 			http.Error(w, "invalid token request", http.StatusBadRequest)
 			return
@@ -59,6 +89,12 @@ func TestAccountPortal(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	p := newPortal(cfg, redirect, auth.Authorization{State: "state", Verifier: "verifier"}, cancel)
+	p.cognito = cognitoidentityprovider.New(cognitoidentityprovider.Options{
+		Region:       cfg.Region,
+		Credentials:  aws.AnonymousCredentials{},
+		BaseEndpoint: aws.String(provider.URL),
+		HTTPClient:   provider.Client(),
+	})
 	handler := p.handler()
 	request := func(method, path, body string, cookie *http.Cookie, origin string) *httptest.ResponseRecorder {
 		t.Helper()
@@ -94,9 +130,20 @@ func TestAccountPortal(t *testing.T) {
 		t.Fatalf("callback replay status = %d", got)
 	}
 	page := request(http.MethodGet, "/account", "", cookie, "")
-	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "alice@example.com") || !strings.Contains(page.Body.String(), `value="30"`) {
+	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "alice@example.com") || !strings.Contains(page.Body.String(), `value="30"`) ||
+		!strings.Contains(page.Body.String(), ">Verified</span>") || !strings.Contains(page.Body.String(), ">alice</dd>") || strings.Contains(page.Body.String(), "old@example.com") {
 		t.Fatalf("account page = %d: %s", page.Code, page.Body.String())
 	}
+	unverified.Store(true)
+	if page := request(http.MethodGet, "/account", "", cookie, ""); page.Code != http.StatusOK || !strings.Contains(page.Body.String(), ">Unverified</span>") {
+		t.Fatalf("account details did not refresh: %d", page.Code)
+	}
+	unverified.Store(false)
+	mismatchedSubject.Store(true)
+	if page := request(http.MethodGet, "/account", "", cookie, ""); page.Code != http.StatusForbidden || strings.Contains(page.Body.String(), "another-user") {
+		t.Fatalf("mismatched account details response: %d", page.Code)
+	}
+	mismatchedSubject.Store(false)
 	if strings.Contains(page.Body.String(), "secret-access-token") || page.Header().Get("Cache-Control") != "no-store" {
 		t.Fatal("account page exposed token or missing cache control")
 	}

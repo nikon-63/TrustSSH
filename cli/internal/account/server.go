@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider"
 	"github.com/nikon-63/TrustSSH/cli/internal/auth"
 	"github.com/nikon-63/TrustSSH/cli/internal/config"
 	"github.com/nikon-63/TrustSSH/cli/internal/sshconfig"
@@ -36,6 +37,7 @@ var pages = template.Must(template.ParseFS(assets, "web/*.html"))
 
 type portal struct {
 	cfg      config.Config
+	cognito  *cognitoidentityprovider.Client
 	redirect *url.URL
 	close    context.CancelFunc
 	session  string
@@ -43,7 +45,12 @@ type portal struct {
 
 	mu            sync.Mutex
 	authorization auth.Authorization
-	claims        *auth.Claims
+	user          *accountSession
+}
+
+type accountSession struct {
+	details     accountDetails
+	accessToken string
 }
 
 func Run(ctx context.Context, cfg config.Config) error {
@@ -131,6 +138,7 @@ func callbackURL(raw string) (*url.URL, error) {
 func newPortal(cfg config.Config, redirect *url.URL, authorization auth.Authorization, close context.CancelFunc) *portal {
 	return &portal{
 		cfg:           cfg,
+		cognito:       newCognitoClient(cfg.Region),
 		redirect:      redirect,
 		close:         close,
 		session:       rand.Text(),
@@ -192,7 +200,10 @@ func (p *portal) callback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	p.mu.Lock()
-	p.claims = &claims
+	p.user = &accountSession{
+		details:     accountDetails{Subject: claims.Subject},
+		accessToken: tokens.AccessToken,
+	}
 	p.mu.Unlock()
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,
@@ -204,40 +215,57 @@ func (p *portal) callback(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/account", http.StatusSeeOther)
 }
 
-func (p *portal) authenticated(r *http.Request) (auth.Claims, bool) {
+func (p *portal) authenticated(r *http.Request) (accountSession, bool) {
 	cookie, err := r.Cookie(sessionCookie)
 	if err != nil || subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(p.session)) != 1 {
-		return auth.Claims{}, false
+		return accountSession{}, false
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.claims == nil {
-		return auth.Claims{}, false
+	if p.user == nil {
+		return accountSession{}, false
 	}
-	return *p.claims, true
+	return *p.user, true
 }
 
 func (p *portal) account(w http.ResponseWriter, r *http.Request) {
-	claims, ok := p.authenticated(r)
+	user, ok := p.authenticated(r)
 	if !ok {
 		http.Error(w, "Sign in through trustssh account to access the portal.", http.StatusUnauthorized)
 		return
 	}
+	details, err := getAccountDetails(r.Context(), p.cognito, user.accessToken)
+	if err != nil {
+		http.Error(w, "Unable to retrieve account details from Cognito. Refresh the page or restart trustssh account.", http.StatusBadGateway)
+		return
+	}
+	if details.Subject != user.details.Subject {
+		http.Error(w, "Cognito account did not match the signed-in user.", http.StatusForbidden)
+		return
+	}
+	p.mu.Lock()
+	if p.user == nil {
+		p.mu.Unlock()
+		http.Error(w, "Account session required.", http.StatusUnauthorized)
+		return
+	}
+	p.user.details = details
+	p.mu.Unlock()
 	cfg, err := config.Load()
 	if err != nil {
 		http.Error(w, "Unable to read local SSH preferences.", http.StatusInternalServerError)
 		return
 	}
-	p.renderAccount(w, claims, cfg, r.URL.Query().Get("preferences") == "saved", "", http.StatusOK)
+	p.renderAccount(w, details, cfg, r.URL.Query().Get("preferences") == "saved", "", http.StatusOK)
 }
 
 func durationMinutes(cfg config.Config) string {
 	return strconv.FormatFloat(float64(cfg.DefaultDurationSeconds)/60, 'f', -1, 64)
 }
 
-func (p *portal) renderAccount(w http.ResponseWriter, claims auth.Claims, cfg config.Config, saved bool, message string, status int) {
+func (p *portal) renderAccount(w http.ResponseWriter, details accountDetails, cfg config.Config, saved bool, message string, status int) {
 	data := struct {
-		Claims          auth.Claims
+		Details         accountDetails
 		DurationMinutes string
 		WholeMinutes    bool
 		SetDefaultKey   bool
@@ -245,7 +273,7 @@ func (p *portal) renderAccount(w http.ResponseWriter, claims auth.Claims, cfg co
 		Saved           bool
 		PreferenceError string
 	}{
-		Claims:          claims,
+		Details:         details,
 		DurationMinutes: durationMinutes(cfg),
 		WholeMinutes:    cfg.DefaultDurationSeconds >= 60 && cfg.DefaultDurationSeconds%60 == 0,
 		SetDefaultKey:   cfg.SetDefaultKey,
@@ -259,31 +287,30 @@ func (p *portal) renderAccount(w http.ResponseWriter, claims auth.Claims, cfg co
 	render(w, "account.html", data)
 }
 
-func (p *portal) authenticatedForm(w http.ResponseWriter, r *http.Request) (auth.Claims, bool) {
-	claims, ok := p.authenticated(r)
+func (p *portal) authenticatedForm(w http.ResponseWriter, r *http.Request) bool {
+	_, ok := p.authenticated(r)
 	if !ok {
 		http.Error(w, "Account session required.", http.StatusUnauthorized)
-		return auth.Claims{}, false
+		return false
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
 	origin := r.Header.Get("Origin")
 	if (origin != "" && origin != "http://"+p.redirect.Host) || r.ParseForm() != nil ||
 		subtle.ConstantTimeCompare([]byte(r.PostForm.Get("csrf")), []byte(p.csrf)) != 1 {
 		http.Error(w, "Invalid account request.", http.StatusForbidden)
-		return auth.Claims{}, false
+		return false
 	}
-	return claims, true
+	return true
 }
 
 func (p *portal) updatePreferences(w http.ResponseWriter, r *http.Request) {
-	claims, ok := p.authenticatedForm(w, r)
-	if !ok {
+	if !p.authenticatedForm(w, r) {
 		return
 	}
 
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.claims == nil {
+	if p.user == nil {
 		http.Error(w, "Account session required.", http.StatusUnauthorized)
 		return
 	}
@@ -301,24 +328,24 @@ func (p *portal) updatePreferences(w http.ResponseWriter, r *http.Request) {
 	key := r.PostForm.Get("set_default_key")
 	if len(r.PostForm["duration_minutes"]) != 1 || durationErr != nil || seconds <= 0 ||
 		len(r.PostForm["set_default_key"]) != 1 || (key != "true" && key != "false") {
-		p.renderAccount(w, claims, current, false, "Enter a positive whole number of minutes and select a default key preference.", http.StatusBadRequest)
+		p.renderAccount(w, p.user.details, current, false, "Enter a positive whole number of minutes and select a default key preference.", http.StatusBadRequest)
 		return
 	}
 
 	if err := sshconfig.SavePreferences(seconds, key == "true"); err != nil {
 		fmt.Printf("Unable to save SSH preferences: %v\n", err)
-		p.renderAccount(w, claims, current, false, "Unable to save SSH preferences. Check the terminal and try again.", http.StatusInternalServerError)
+		p.renderAccount(w, p.user.details, current, false, "Unable to save SSH preferences. Check the terminal and try again.", http.StatusInternalServerError)
 		return
 	}
 	http.Redirect(w, r, "/account?preferences=saved#preferences", http.StatusSeeOther)
 }
 
 func (p *portal) closeAccount(w http.ResponseWriter, r *http.Request) {
-	if _, ok := p.authenticatedForm(w, r); !ok {
+	if !p.authenticatedForm(w, r) {
 		return
 	}
 	p.mu.Lock()
-	p.claims = nil
+	p.user = nil
 	p.mu.Unlock()
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,

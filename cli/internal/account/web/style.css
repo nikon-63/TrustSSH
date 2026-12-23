@@ -96,6 +96,10 @@ dd {
     font-weight: 500;
 }
 
+.verification-status { color: #526274; }
+.verification-status.verified { color: #007d68; }
+.verification-status.unverified { color: #9b4f0c; }
+
 .duration-input {
     display: flex;
     align-items: center;
