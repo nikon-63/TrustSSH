@@ -139,7 +139,7 @@ module "lambda_users" {
   cognito_user_pool_id           = module.cognito.user_pool_id
   user_mapping_table_name        = module.dynamodb.user_mapping_table_name
   federated_role_arn             = module.iam.federated_users_role_arn
-  add_federated_function_name     = var.users_lambda_add_federated_function_name
+  add_federated_function_name    = var.users_lambda_add_federated_function_name
   remove_federated_function_name = var.users_lambda_remove_federated_function_name
   default_duration_seconds       = var.default_certificate_duration_seconds
   max_duration_seconds           = var.max_certificate_duration_seconds
