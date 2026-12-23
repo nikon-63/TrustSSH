@@ -8,6 +8,7 @@ REQUIREMENTS_FILE="$ROOT_DIR/helpers/requirements.txt"
 TEST_TARGETS=(
     "lambda/users/add"
     "lambda/users/remove"
+    "lambda/users"
     "lambda/signer"
     "lambda/principals"
 )

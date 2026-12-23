@@ -1,0 +1,4 @@
+{
+  "identity_provider": "HomeLabSSO",
+  "email": "user@example.com"
+}

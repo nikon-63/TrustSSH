@@ -74,4 +74,40 @@ trustssh account
 
 Select the external identity provider in the TrustSSH managed login page and authenticate with an existing account. After the first successful sign-in, Cognito should create a federated profile in the TrustSSH user pool. Verify that the profile appears in the AWS Console and that its email matches the external account.
 
-SSH certificate issuance requires a separate authorised SSH principal mapping. Enrolment and access revocation will be documented once the federated user management functions are available.
+SSH certificate issuance requires a separate authorised SSH principal mapping.
+
+## 2. Enrol a federated user
+
+Ask the user to run `trustssh account` and sign in using the external provider at least once. The federated profile must exist in the TrustSSH Cognito pool before an administrator can grant access. If the profile is not immediately visible, allow time for Cognito's user listing to update.
+
+In the AWS Lambda console, open `trustssh-users-add-federated` and invoke it with the following test event:
+
+```json
+{
+  "identity_provider": "HomeLabSSO",
+  "email": "user@example.com",
+  "ssh_principals": ["ubuntu", "admin"],
+  "max_duration_seconds": 14400
+}
+```
+
+Use the provider name from `oidc_providers` and the user's actual email address. The user must be enabled and have a verified email. The maximum duration must be within the deployment's global certificate lifetime limit. If omitted, the deployment's default duration is used.
+
+The function identifies the matching federated profile, obtains its TrustSSH Cognito subject ID and creates or updates its DynamoDB mapping. If invoked again for the same user, it replaces the assigned principals and duration, and enables access. Ambiguous or missing user matches are rejected.
+
+A successful response contains `statusCode: 200` and the user's Cognito subject ID. The user can then run `trustssh login` to request a certificate.
+
+## 3. Revoke federated SSH access
+
+In the AWS Lambda console, open `trustssh-users-remove-federated` and invoke it with the following test event:
+
+```json
+{
+  "identity_provider": "HomeLabSSO",
+  "email": "user@example.com"
+}
+```
+
+The function disables the user's SSH mapping while preserving the federated Cognito profile and the external account. The user can still authenticate, but subsequent certificate requests are refused once the mapping update is visible to the signer. Previously issued SSH certificates remain valid until their expiry. Repeated revocation is safe while the federated profile still exists.
+
+To restore access, invoke `trustssh-users-add-federated` again with the intended principals and certificate duration.

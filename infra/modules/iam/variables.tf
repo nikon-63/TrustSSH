@@ -13,6 +13,11 @@ variable "users_role_name" {
   type        = string
 }
 
+variable "federated_users_role_name" {
+  description = "Name of the IAM role used by federated user management Lambdas."
+  type        = string
+}
+
 variable "principals_role_name" {
   description = "Name of the IAM role used by the principals Lambda."
   type        = string

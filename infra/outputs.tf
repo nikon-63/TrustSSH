@@ -93,6 +93,16 @@ output "principals_lambda_function_name" {
   value       = module.lambda_principals.function_name
 }
 
+output "users_lambda_add_federated_function_name" {
+  description = "Name of the federated access grant Lambda."
+  value       = module.lambda_users.add_federated_function_name
+}
+
+output "users_lambda_remove_federated_function_name" {
+  description = "Name of the federated access revocation Lambda."
+  value       = module.lambda_users.remove_federated_function_name
+}
+
 output "ca_private_key_parameter_name" {
   description = "SSM parameter name for the OpenSSH CA private key."
   value       = module.ssm.ca_private_key_parameter_name

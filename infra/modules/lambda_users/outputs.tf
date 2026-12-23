@@ -28,3 +28,13 @@ output "remove_invoke_arn" {
   value       = aws_lambda_function.remove.invoke_arn
 }
 
+output "add_federated_function_name" {
+  description = "Name of the federated access grant Lambda."
+  value       = aws_lambda_function.federated["add-federated"].function_name
+}
+
+output "remove_federated_function_name" {
+  description = "Name of the federated access revocation Lambda."
+  value       = aws_lambda_function.federated["remove-federated"].function_name
+}
+

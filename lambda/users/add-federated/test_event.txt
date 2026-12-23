@@ -1,0 +1,6 @@
+{
+  "identity_provider": "HomeLabSSO",
+  "email": "user@example.com",
+  "ssh_principals": ["ubuntu", "admin"],
+  "max_duration_seconds": 14400
+}

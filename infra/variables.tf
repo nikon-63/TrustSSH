@@ -168,6 +168,24 @@ variable "users_lambda_role_name" {
   default     = "trustssh-users-role"
 }
 
+variable "users_lambda_add_federated_function_name" {
+  description = "Name of the federated user access grant Lambda."
+  type        = string
+  default     = "trustssh-users-add-federated"
+}
+
+variable "users_lambda_remove_federated_function_name" {
+  description = "Name of the federated user access revocation Lambda."
+  type        = string
+  default     = "trustssh-users-remove-federated"
+}
+
+variable "federated_users_lambda_role_name" {
+  description = "Name of the IAM role used by federated user management Lambdas."
+  type        = string
+  default     = "trustssh-users-federated-role"
+}
+
 variable "signer_lambda_function_name" {
   description = "Name of the signer Lambda function."
   type        = string
