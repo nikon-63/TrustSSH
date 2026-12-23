@@ -9,12 +9,14 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/nikon-63/TrustSSH/cli/internal/auth"
 	"github.com/nikon-63/TrustSSH/cli/internal/config"
+	"github.com/nikon-63/TrustSSH/cli/internal/sshconfig"
 )
 
 func TestAccountPortal(t *testing.T) {
@@ -33,11 +35,22 @@ func TestAccountPortal(t *testing.T) {
 	defer provider.Close()
 
 	cfg := config.Config{
+		Region:                 "eu-west-2",
 		CognitoDomain:          provider.URL,
 		ClientID:               "client",
 		RedirectURI:            "http://localhost:8765/callback",
+		APIBaseURL:             "https://trustssh.example.com",
 		DefaultDurationSeconds: 1800,
-		SetDefaultKey:          true,
+	}
+	if err := config.Save(cfg); err != nil {
+		t.Fatal(err)
+	}
+	userSSHConfig := "Host existing\n    HostName existing.example.com\n"
+	if err := os.MkdirAll(filepath.Dir(sshconfig.ConfigPath()), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(sshconfig.ConfigPath(), []byte(userSSHConfig), 0600); err != nil {
+		t.Fatal(err)
 	}
 	redirect, err := callbackURL(cfg.RedirectURI)
 	if err != nil {
@@ -81,7 +94,7 @@ func TestAccountPortal(t *testing.T) {
 		t.Fatalf("callback replay status = %d", got)
 	}
 	page := request(http.MethodGet, "/account", "", cookie, "")
-	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "alice@example.com") || !strings.Contains(page.Body.String(), "30 minutes") {
+	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "alice@example.com") || !strings.Contains(page.Body.String(), `value="30"`) {
 		t.Fatalf("account page = %d: %s", page.Code, page.Body.String())
 	}
 	if strings.Contains(page.Body.String(), "secret-access-token") || page.Header().Get("Cache-Control") != "no-store" {
@@ -110,6 +123,72 @@ func TestAccountPortal(t *testing.T) {
 	handler.ServeHTTP(w, foreign)
 	if w.Code != http.StatusForbidden {
 		t.Fatalf("foreign host status = %d", w.Code)
+	}
+
+	preferences := url.Values{"csrf": {p.csrf}, "duration_minutes": {"45"}, "set_default_key": {"true"}}
+	if got := request(http.MethodPost, "/account/preferences", preferences.Encode(), nil, "http://localhost:8765").Code; got != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated preference update status = %d", got)
+	}
+	if got := request(http.MethodPost, "/account/preferences", preferences.Encode(), cookie, "https://example.com").Code; got != http.StatusForbidden {
+		t.Fatalf("foreign origin preference update status = %d", got)
+	}
+	preferences.Set("csrf", "wrong")
+	if got := request(http.MethodPost, "/account/preferences", preferences.Encode(), cookie, "http://localhost:8765").Code; got != http.StatusForbidden {
+		t.Fatalf("invalid CSRF preference update status = %d", got)
+	}
+	preferences.Set("csrf", p.csrf)
+	preferences.Set("duration_minutes", "0")
+	if got := request(http.MethodPost, "/account/preferences", preferences.Encode(), cookie, "http://localhost:8765").Code; got != http.StatusBadRequest {
+		t.Fatalf("invalid duration update status = %d", got)
+	}
+	preferences.Set("duration_minutes", "45")
+	preferences.Set("set_default_key", "invalid")
+	if got := request(http.MethodPost, "/account/preferences", preferences.Encode(), cookie, "http://localhost:8765").Code; got != http.StatusBadRequest {
+		t.Fatalf("invalid key preference update status = %d", got)
+	}
+	current, err := config.Load()
+	if err != nil || current.DefaultDurationSeconds != 1800 || current.SetDefaultKey {
+		t.Fatalf("invalid updates changed preferences: %+v, %v", current, err)
+	}
+	preferences.Set("set_default_key", "true")
+	updated := request(http.MethodPost, "/account/preferences", preferences.Encode(), cookie, "http://localhost:8765")
+	if updated.Code != http.StatusSeeOther || updated.Header().Get("Location") != "/account?preferences=saved#preferences" {
+		t.Fatalf("preference update status = %d: %s", updated.Code, updated.Body.String())
+	}
+	current, err = config.Load()
+	if err != nil || current.DefaultDurationSeconds != 2700 || !current.SetDefaultKey || current.ClientID != cfg.ClientID {
+		t.Fatalf("preferences not persisted correctly: %+v, %v", current, err)
+	}
+	sshConfig, err := os.ReadFile(sshconfig.ConfigPath())
+	if err != nil || !strings.Contains(string(sshConfig), "IdentityFile ~/.trustssh/id_ed25519") || !strings.Contains(string(sshConfig), userSSHConfig) {
+		t.Fatalf("default SSH key not enabled correctly: %s, %v", sshConfig, err)
+	}
+	updatedPage := request(http.MethodGet, "/account?preferences=saved", "", cookie, "")
+	if !strings.Contains(updatedPage.Body.String(), `value="45"`) || !strings.Contains(updatedPage.Body.String(), "SSH preferences saved.") {
+		t.Fatal("updated preferences or success message missing from account page")
+	}
+	preferences.Set("set_default_key", "false")
+	if got := request(http.MethodPost, "/account/preferences", preferences.Encode(), cookie, "http://localhost:8765").Code; got != http.StatusSeeOther {
+		t.Fatalf("disable default key status = %d", got)
+	}
+	current, err = config.Load()
+	if err != nil || current.DefaultDurationSeconds != 2700 || current.SetDefaultKey {
+		t.Fatalf("default key not disabled: %+v, %v", current, err)
+	}
+	sshConfig, err = os.ReadFile(sshconfig.ConfigPath())
+	if err != nil || string(sshConfig) != userSSHConfig {
+		t.Fatalf("user SSH config not preserved: %s, %v", sshConfig, err)
+	}
+	if err := config.SetDefaultDurationSeconds(90); err != nil {
+		t.Fatal(err)
+	}
+	preferences.Set("duration_minutes", "1.5")
+	if got := request(http.MethodPost, "/account/preferences", preferences.Encode(), cookie, "http://localhost:8765").Code; got != http.StatusSeeOther {
+		t.Fatalf("existing fractional-minute duration update status = %d", got)
+	}
+	current, err = config.Load()
+	if err != nil || current.DefaultDurationSeconds != 90 {
+		t.Fatalf("existing duration was changed: %+v, %v", current, err)
 	}
 
 	form := url.Values{"csrf": {p.csrf}}.Encode()

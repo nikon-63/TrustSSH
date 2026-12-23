@@ -58,7 +58,7 @@ h2 {
 
 .account-section + .account-section { margin-top: 24px; }
 
-dl {
+dl, .preference-fields {
     margin: 0;
     overflow: hidden;
     border: 1px solid #dce4e9;
@@ -76,7 +76,7 @@ dl {
 
 .detail-row + .detail-row { border-top: 1px solid #e2e8ed; }
 
-dt {
+dt, label {
     color: #526274;
     font-size: 13px;
     font-weight: 500;
@@ -96,11 +96,48 @@ dd {
     font-weight: 500;
 }
 
-.setting-status { color: #526274; }
-.setting-status.enabled { color: #007d68; }
+.duration-input {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 9px;
+    color: #526274;
+    font-size: 13px;
+}
+
+.duration-input input, select {
+    height: 38px;
+    min-width: 0;
+    padding: 6px 10px;
+    border: 1px solid #bacbd3;
+    border-radius: 6px;
+    background: #fff;
+    color: #0b203a;
+    font: inherit;
+    font-size: 14px;
+}
+
+.duration-input input { width: 88px; text-align: right; }
+select { width: 142px; max-width: 100%; justify-self: end; }
+
+.duration-input input:focus, select:focus {
+    outline: 2px solid #00ae95;
+    outline-offset: 2px;
+}
+
+.preference-message {
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+}
+
+.preference-message.success { background: #e6f6f0; color: #006652; }
+.preference-message.error { background: #fff0ee; color: #a92520; }
+.save-button { margin-top: 15px; }
 
 footer {
-    margin-top: 30px;
+    margin-top: 14px;
     text-align: center;
 }
 
@@ -121,6 +158,9 @@ footer {
 .button:hover { background: #006753; border-color: #006753; }
 .button:focus-visible { outline: 3px solid #00ae95; outline-offset: 3px; }
 
+.secondary-button { background: #fff; color: #0b203a; border-color: #d1dce4; }
+.secondary-button:hover { background: #f2f6f8; border-color: #a9bdc8; }
+
 footer p {
     margin: 13px 0 0;
     color: #627383;
@@ -136,4 +176,7 @@ footer p {
     h1 { font-size: 25px; }
     .detail-row { grid-template-columns: 1fr; gap: 4px; padding: 12px 14px; }
     dd { text-align: left; }
+    .duration-input { justify-content: flex-start; }
+    .duration-input input { text-align: left; }
+    select { justify-self: start; }
 }

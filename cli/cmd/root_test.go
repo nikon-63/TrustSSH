@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/nikon-63/TrustSSH/cli/internal/config"
 )
 
 func TestParseLoginDuration(t *testing.T) {
@@ -120,7 +122,7 @@ func TestAccountUsage(t *testing.T) {
 }
 
 func TestParseMinutesToSeconds(t *testing.T) {
-	got, err := parseMinutesToSeconds("25")
+	got, err := config.ParseMinutesToSeconds("25")
 	if err != nil {
 		t.Fatalf("parseMinutesToSeconds returned error: %v", err)
 	}
@@ -130,7 +132,7 @@ func TestParseMinutesToSeconds(t *testing.T) {
 
 	for _, value := range []string{"0", "-1", "abc", strconv.Itoa(int(^uint(0)>>1)/60 + 1)} {
 		t.Run(value, func(t *testing.T) {
-			if _, err := parseMinutesToSeconds(value); err == nil {
+			if _, err := config.ParseMinutesToSeconds(value); err == nil {
 				t.Fatalf("expected error for %q", value)
 			}
 		})

@@ -5,7 +5,33 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/nikon-63/TrustSSH/cli/internal/config"
 )
+
+func TestDefaultKeyPreferenceRestoresSSHConfigWhenConfigSaveFails(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	if err := EnsureDefaultKey(); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(ConfigPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(config.TrustSSHDir(), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(config.ConfigPath(), []byte("invalid JSON"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := SetDefaultKeyPreference(false); err == nil {
+		t.Fatal("expected an error saving the preference")
+	}
+	after, err := os.ReadFile(ConfigPath())
+	if err != nil || string(after) != string(before) {
+		t.Fatalf("SSH config was altered despite a failed preference save: %v", err)
+	}
+}
 
 func TestEnsureDefaultKeyCreatesSSHConfig(t *testing.T) {
 	home := t.TempDir()

@@ -3,12 +3,10 @@ package cmd
 import (
 	"fmt"
 	"os"
-	"strconv"
 	"time"
 
 	"github.com/nikon-63/TrustSSH/cli/internal/config"
 	"github.com/nikon-63/TrustSSH/cli/internal/sshconfig"
-	"github.com/nikon-63/TrustSSH/cli/internal/sshkeys"
 )
 
 var configureOverwriteDelay = 5 * time.Second
@@ -40,7 +38,7 @@ func localConfigExists() bool {
 }
 
 func ConfigureDefaultDuration(minutesArg string) error {
-	seconds, err := parseMinutesToSeconds(minutesArg)
+	seconds, err := config.ParseMinutesToSeconds(minutesArg)
 	if err != nil {
 		return fmt.Errorf("invalid default duration minutes %q: %w", minutesArg, err)
 	}
@@ -59,18 +57,7 @@ func ConfigureSetDefaultKey(valueArg string) error {
 		return fmt.Errorf("invalid set-default-key value %q: %w", valueArg, err)
 	}
 
-	if enabled {
-		if _, err := sshkeys.EnsureDefaultKeyPair(); err != nil {
-			return err
-		}
-		if err := sshconfig.EnsureDefaultKey(); err != nil {
-			return err
-		}
-	} else if err := sshconfig.RemoveDefaultKey(); err != nil {
-		return err
-	}
-
-	if err := config.SetDefaultKey(enabled); err != nil {
+	if err := sshconfig.SetDefaultKeyPreference(enabled); err != nil {
 		return err
 	}
 
@@ -82,18 +69,6 @@ func ConfigureSetDefaultKey(valueArg string) error {
 	}
 	fmt.Printf("Config saved: %s\n", config.ConfigPath())
 	return nil
-}
-
-func parseMinutesToSeconds(minutesArg string) (int, error) {
-	minutes, err := strconv.Atoi(minutesArg)
-	if err != nil || minutes <= 0 {
-		return 0, fmt.Errorf("must be a positive integer")
-	}
-	maxInt := int(^uint(0) >> 1)
-	if minutes > maxInt/60 {
-		return 0, fmt.Errorf("is too large")
-	}
-	return minutes * 60, nil
 }
 
 func parseStrictBool(valueArg string) (bool, error) {

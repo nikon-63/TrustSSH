@@ -25,23 +25,35 @@
                 </div>
             </dl>
         </section>
-        <section class="account-section" aria-labelledby="preferences-heading">
+        <section class="account-section" id="preferences" aria-labelledby="preferences-heading">
             <h2 id="preferences-heading">SSH preferences</h2>
-            <dl>
-                <div class="detail-row">
-                    <dt>Default certificate duration</dt>
-                    <dd>{{.DurationMinutes}} minutes</dd>
+            <form method="post" action="/account/preferences">
+                <input type="hidden" name="csrf" value="{{.CSRF}}">
+                <div class="preference-fields">
+                    <div class="detail-row">
+                        <label for="duration-minutes">Default certificate duration</label>
+                        <div class="duration-input">
+                            <input id="duration-minutes" name="duration_minutes" type="number" inputmode="numeric" min="{{if .WholeMinutes}}1{{else}}0{{end}}" step="{{if .WholeMinutes}}1{{else}}any{{end}}" value="{{.DurationMinutes}}" required>
+                            <span>minutes</span>
+                        </div>
+                    </div>
+                    <div class="detail-row">
+                        <label for="set-default-key">Use TrustSSH as default SSH key</label>
+                        <select id="set-default-key" name="set_default_key">
+                            <option value="true" {{if .SetDefaultKey}}selected{{end}}>Enabled</option>
+                            <option value="false" {{if not .SetDefaultKey}}selected{{end}}>Disabled</option>
+                        </select>
+                    </div>
                 </div>
-                <div class="detail-row">
-                    <dt>Use TrustSSH as default SSH key</dt>
-                    <dd>{{if .SetDefaultKey}}<span class="setting-status enabled">Enabled</span>{{else}}<span class="setting-status">Disabled</span>{{end}}</dd>
-                </div>
-            </dl>
+                {{if .Saved}}<p class="preference-message success" role="status">SSH preferences saved.</p>{{end}}
+                {{if .PreferenceError}}<p class="preference-message error" role="alert">{{.PreferenceError}}</p>{{end}}
+                <button type="submit" class="button save-button">Save preferences</button>
+            </form>
         </section>
         <footer>
             <form method="post" action="/account/close">
                 <input type="hidden" name="csrf" value="{{.CSRF}}">
-                <button type="submit" class="button">Close portal</button>
+                <button type="submit" class="button secondary-button">Close portal</button>
             </form>
             <p>Closes automatically after 15 minutes.</p>
         </footer>

@@ -18,6 +18,7 @@ import (
 
 	"github.com/nikon-63/TrustSSH/cli/internal/auth"
 	"github.com/nikon-63/TrustSSH/cli/internal/config"
+	"github.com/nikon-63/TrustSSH/cli/internal/sshconfig"
 )
 
 const (
@@ -142,6 +143,7 @@ func (p *portal) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+p.redirect.Path, p.callback)
 	mux.HandleFunc("GET /account", p.account)
+	mux.HandleFunc("POST /account/preferences", p.updatePreferences)
 	for _, name := range []string{"style.css", "logo.png", "background.png"} {
 		mux.HandleFunc("GET /account/"+name, func(w http.ResponseWriter, r *http.Request) {
 			http.ServeFileFS(w, r, assets, "web/"+name)
@@ -221,26 +223,98 @@ func (p *portal) account(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Sign in through trustssh account to access the portal.", http.StatusUnauthorized)
 		return
 	}
+	cfg, err := config.Load()
+	if err != nil {
+		http.Error(w, "Unable to read local SSH preferences.", http.StatusInternalServerError)
+		return
+	}
+	p.renderAccount(w, claims, cfg, r.URL.Query().Get("preferences") == "saved", "", http.StatusOK)
+}
+
+func durationMinutes(cfg config.Config) string {
+	return strconv.FormatFloat(float64(cfg.DefaultDurationSeconds)/60, 'f', -1, 64)
+}
+
+func (p *portal) renderAccount(w http.ResponseWriter, claims auth.Claims, cfg config.Config, saved bool, message string, status int) {
 	data := struct {
 		Claims          auth.Claims
-		DurationMinutes int
+		DurationMinutes string
+		WholeMinutes    bool
 		SetDefaultKey   bool
 		CSRF            string
-	}{claims, p.cfg.DefaultDurationSeconds / 60, p.cfg.SetDefaultKey, p.csrf}
+		Saved           bool
+		PreferenceError string
+	}{
+		Claims:          claims,
+		DurationMinutes: durationMinutes(cfg),
+		WholeMinutes:    cfg.DefaultDurationSeconds >= 60 && cfg.DefaultDurationSeconds%60 == 0,
+		SetDefaultKey:   cfg.SetDefaultKey,
+		CSRF:            p.csrf,
+		Saved:           saved,
+		PreferenceError: message,
+	}
 	w.Header().Set("Referrer-Policy", "same-origin")
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
 	render(w, "account.html", data)
 }
 
-func (p *portal) closeAccount(w http.ResponseWriter, r *http.Request) {
-	if _, ok := p.authenticated(r); !ok {
+func (p *portal) authenticatedForm(w http.ResponseWriter, r *http.Request) (auth.Claims, bool) {
+	claims, ok := p.authenticated(r)
+	if !ok {
 		http.Error(w, "Account session required.", http.StatusUnauthorized)
-		return
+		return auth.Claims{}, false
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
 	origin := r.Header.Get("Origin")
 	if (origin != "" && origin != "http://"+p.redirect.Host) || r.ParseForm() != nil ||
 		subtle.ConstantTimeCompare([]byte(r.PostForm.Get("csrf")), []byte(p.csrf)) != 1 {
 		http.Error(w, "Invalid account request.", http.StatusForbidden)
+		return auth.Claims{}, false
+	}
+	return claims, true
+}
+
+func (p *portal) updatePreferences(w http.ResponseWriter, r *http.Request) {
+	claims, ok := p.authenticatedForm(w, r)
+	if !ok {
+		return
+	}
+
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.claims == nil {
+		http.Error(w, "Account session required.", http.StatusUnauthorized)
+		return
+	}
+	current, err := config.Load()
+	if err != nil {
+		http.Error(w, "Unable to read local SSH preferences.", http.StatusInternalServerError)
+		return
+	}
+
+	duration := r.PostForm.Get("duration_minutes")
+	seconds, durationErr := config.ParseMinutesToSeconds(duration)
+	if duration == durationMinutes(current) {
+		seconds, durationErr = current.DefaultDurationSeconds, nil
+	}
+	key := r.PostForm.Get("set_default_key")
+	if len(r.PostForm["duration_minutes"]) != 1 || durationErr != nil || seconds <= 0 ||
+		len(r.PostForm["set_default_key"]) != 1 || (key != "true" && key != "false") {
+		p.renderAccount(w, claims, current, false, "Enter a positive whole number of minutes and select a default key preference.", http.StatusBadRequest)
+		return
+	}
+
+	if err := sshconfig.SavePreferences(seconds, key == "true"); err != nil {
+		fmt.Printf("Unable to save SSH preferences: %v\n", err)
+		p.renderAccount(w, claims, current, false, "Unable to save SSH preferences. Check the terminal and try again.", http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, "/account?preferences=saved#preferences", http.StatusSeeOther)
+}
+
+func (p *portal) closeAccount(w http.ResponseWriter, r *http.Request) {
+	if _, ok := p.authenticatedForm(w, r); !ok {
 		return
 	}
 	p.mu.Lock()
