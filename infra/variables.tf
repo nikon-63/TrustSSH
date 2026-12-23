@@ -31,7 +31,7 @@ variable "cognito_domain_prefix" {
 variable "callback_url" {
   description = "Loopback callback URL used by the CLI OAuth flow."
   type        = string
-  default     = "http://localhost:8765/callback"
+  default     = "http://127.0.0.1:8765/callback"
 }
 
 variable "logout_url" {
@@ -161,6 +161,18 @@ variable "signer_lambda_function_name" {
   description = "Name of the signer Lambda function."
   type        = string
   default     = "trustssh-signer"
+}
+
+variable "principals_lambda_function_name" {
+  description = "Name of the read-only principals Lambda function."
+  type        = string
+  default     = "trustssh-principals"
+}
+
+variable "principals_lambda_role_name" {
+  description = "Name of the IAM role used by the principals Lambda."
+  type        = string
+  default     = "trustssh-principals-role"
 }
 
 variable "api_gateway_name" {

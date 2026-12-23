@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Passkeys · TrustSSH</title>
+    <link rel="stylesheet" href="/account/style.css">
+</head>
+<body>
+    <main class="account-panel">
+        <header class="page-heading">
+            <img class="brand-logo" src="/account/logo.png" width="1254" height="421" alt="TrustSSH">
+            <h1>{{if .Confirm}}Remove passkey?{{else}}Your passkeys{{end}}</h1>
+            {{if .Email}}<p class="account-email">{{.Email}}</p>{{end}}
+        </header>
+        {{if .Confirm}}
+        <section aria-label="Confirm passkey removal">
+            <div class="passkey-confirmation">
+                <strong>{{.Confirm.Name}}</strong>
+                {{if .Confirm.CreatedAt}}<span class="passkey-date">Added {{.Confirm.CreatedAt}}</span>{{end}}
+            </div>
+            <p class="passkey-explanation">Removing this passkey prevents it from being used to sign in to TrustSSH. Make sure you have another way to sign in.</p>
+            <form method="post" action="/account/passkeys/remove">
+                <input type="hidden" name="csrf" value="{{.CSRF}}">
+                <input type="hidden" name="credential_id" value="{{.Confirm.ID}}">
+                <button class="button danger-button" type="submit">Remove passkey</button>
+            </form>
+            <a class="button secondary-button link-button back-button" href="/account/passkeys">Cancel</a>
+        </section>
+        {{else}}
+        {{if .Notice}}<p class="preference-message success" role="status">{{.Notice}}</p>{{end}}
+        {{if .Error}}<p class="preference-message error" role="alert">{{.Error}}</p>{{end}}
+        {{if .ListFailed}}
+        <a class="button link-button save-button" href="/account/passkeys">Retry</a>
+        {{else}}
+        <section class="account-section" aria-labelledby="registered-heading">
+            <h2 id="registered-heading">Registered passkeys</h2>
+            {{if .Keys}}
+            <ul class="passkey-list">
+                {{range .Keys}}
+                <li class="passkey-row">
+                    <div class="passkey-name">
+                        <strong>{{.Name}}</strong>
+                        {{if .CreatedAt}}<span class="passkey-date">Added {{.CreatedAt}}</span>{{end}}
+                    </div>
+                    <form method="post" action="/account/passkeys/confirm-remove">
+                        <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                        <input type="hidden" name="credential_id" value="{{.ID}}">
+                        <button class="remove-button" type="submit">Remove</button>
+                    </form>
+                </li>
+                {{end}}
+            </ul>
+            {{else}}
+            <p class="passkey-empty">No registered passkeys.</p>
+            {{end}}
+            <form method="post" action="/account/passkeys/add">
+                <input type="hidden" name="csrf" value="{{.CSRF}}">
+                <button class="button save-button" type="submit">Add passkey</button>
+            </form>
+        </section>
+        {{end}}
+        <footer>
+            <a class="button secondary-button link-button" href="/account">Back to account</a>
+        </footer>
+        {{end}}
+    </main>
+</body>
+</html>

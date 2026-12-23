@@ -16,18 +16,14 @@ type LoginResult struct {
 	Claims Claims
 }
 
+type Authorization struct {
+	URL      string
+	State    string
+	Verifier string
+}
+
 func Login(cfg config.Config) (LoginResult, error) {
-	pkce, err := NewPKCE()
-	if err != nil {
-		return LoginResult{}, err
-	}
-
-	state, err := randomState()
-	if err != nil {
-		return LoginResult{}, err
-	}
-
-	authURL, err := authorizationURL(cfg, pkce, state)
+	authorization, err := NewAuthorization(cfg, "openid email profile", "")
 	if err != nil {
 		return LoginResult{}, err
 	}
@@ -49,8 +45,8 @@ func Login(cfg config.Config) (LoginResult, error) {
 	}()
 
 	time.Sleep(150 * time.Millisecond)
-	if err := OpenBrowser(authURL); err != nil {
-		fmt.Println(authURL)
+	if err := OpenBrowser(authorization.URL); err != nil {
+		fmt.Println(authorization.URL)
 		return LoginResult{}, err
 	}
 
@@ -58,11 +54,11 @@ func Login(cfg config.Config) (LoginResult, error) {
 	if callback.err != nil {
 		return LoginResult{}, callback.err
 	}
-	if callback.result.State != state {
+	if callback.result.State != authorization.State {
 		return LoginResult{}, fmt.Errorf("callback state did not match login request")
 	}
 
-	tokens, err := ExchangeCode(cfg, callback.result.Code, pkce.Verifier)
+	tokens, err := ExchangeCode(cfg, callback.result.Code, authorization.Verifier)
 	if err != nil {
 		return LoginResult{}, err
 	}
@@ -79,23 +75,35 @@ func Login(cfg config.Config) (LoginResult, error) {
 	return LoginResult{Tokens: tokens, Claims: claims}, nil
 }
 
-func authorizationURL(cfg config.Config, pkce PKCE, state string) (string, error) {
+func NewAuthorization(cfg config.Config, scope, prompt string) (Authorization, error) {
+	pkce, err := NewPKCE()
+	if err != nil {
+		return Authorization{}, err
+	}
+	state, err := randomState()
+	if err != nil {
+		return Authorization{}, err
+	}
+
 	base, err := url.Parse(cfg.CognitoDomain + "/oauth2/authorize")
 	if err != nil {
-		return "", fmt.Errorf("build authorization URL: %w", err)
+		return Authorization{}, fmt.Errorf("build authorization URL: %w", err)
 	}
 
 	query := base.Query()
 	query.Set("client_id", cfg.ClientID)
 	query.Set("response_type", "code")
-	query.Set("scope", "openid email profile")
+	query.Set("scope", scope)
 	query.Set("redirect_uri", cfg.RedirectURI)
 	query.Set("code_challenge", pkce.Challenge)
 	query.Set("code_challenge_method", pkce.Method)
 	query.Set("state", state)
+	if prompt != "" {
+		query.Set("prompt", prompt)
+	}
 	base.RawQuery = query.Encode()
 
-	return base.String(), nil
+	return Authorization{URL: base.String(), State: state, Verifier: pkce.Verifier}, nil
 }
 
 func randomState() (string, error) {

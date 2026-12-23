@@ -49,7 +49,7 @@ module "cognito" {
   user_pool_name         = var.cognito_user_pool_name
   app_client_name        = var.cognito_app_client_name
   cognito_domain_prefix  = var.cognito_domain_prefix
-  callback_urls          = [var.callback_url]
+  callback_urls          = distinct([var.callback_url, "http://localhost:8765/callback"])
   logout_urls            = [var.logout_url]
   access_token_validity  = var.cognito_access_token_validity_minutes
   id_token_validity      = var.cognito_id_token_validity_minutes
@@ -105,6 +105,7 @@ module "iam" {
   project_name                 = var.project_name
   signer_role_name             = var.signer_lambda_role_name
   users_role_name              = var.users_lambda_role_name
+  principals_role_name         = var.principals_lambda_role_name
   cognito_user_pool_arn        = module.cognito.user_pool_arn
   user_mapping_table_arn       = module.dynamodb.user_mapping_table_arn
   audit_events_table_arn       = module.dynamodb.audit_events_table_arn
@@ -137,16 +138,28 @@ module "lambda_users" {
   user_mapping_table_name = module.dynamodb.user_mapping_table_name
 }
 
+module "lambda_principals" {
+  source = "./modules/lambda_principals"
+
+  project_name            = var.project_name
+  function_name           = var.principals_lambda_function_name
+  source_dir              = "${path.module}/../lambda/principals"
+  role_arn                = module.iam.principals_role_arn
+  user_mapping_table_name = module.dynamodb.user_mapping_table_name
+}
+
 module "api_gateway" {
   source = "./modules/api_gateway"
 
-  project_name         = var.project_name
-  api_name             = var.api_gateway_name
-  route_path           = var.issue_certificate_route_path
-  cognito_user_pool_id = module.cognito.user_pool_id
-  cognito_client_id    = module.cognito.user_pool_client_id
-  signer_function_name = module.lambda_signer.function_name
-  signer_invoke_arn    = module.lambda_signer.invoke_arn
+  project_name             = var.project_name
+  api_name                 = var.api_gateway_name
+  route_path               = var.issue_certificate_route_path
+  cognito_user_pool_id     = module.cognito.user_pool_id
+  cognito_client_id        = module.cognito.user_pool_client_id
+  signer_function_name     = module.lambda_signer.function_name
+  signer_invoke_arn        = module.lambda_signer.invoke_arn
+  principals_function_name = module.lambda_principals.function_name
+  principals_invoke_arn    = module.lambda_principals.invoke_arn
 }
 
 module "route53" {

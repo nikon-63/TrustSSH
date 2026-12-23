@@ -12,16 +12,10 @@ There are three main ways to provision a Linux SSH server to trust the TrustSSH 
 
 The easiest way to provision a server is to run the bootstrap installer directly on the SSH server.
 
-Set your TrustSSH endpoint first:
+Set your deployed endpoint in the command below. Sudo receives the variable directly, so this works even when sudo does not preserve the calling shell environment:
 
 ```bash
-export TRUSTSSH_ENDPOINT="https://trustssh.example.com"
-```
-
-Then run the installer:
-
-```bash
-curl --proto '=https' --tlsv1.2 -sSfL https://raw.githubusercontent.com/nikon-63/TrustSSH/main/helpers/bootstrap-install.sh | sudo -E bash
+TRUSTSSH_ENDPOINT="https://trustssh.example.com" curl --proto '=https' --tlsv1.2 -sSfL https://raw.githubusercontent.com/nikon-63/TrustSSH/main/helpers/bootstrap-install.sh | sudo TRUSTSSH_ENDPOINT="https://trustssh.example.com" bash
 ```
 
 ## Manual Ansible Provisioning

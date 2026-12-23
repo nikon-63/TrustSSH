@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Account · TrustSSH</title>
+    <link rel="stylesheet" href="/account/style.css">
+</head>
+<body>
+    <main class="account-panel">
+        <header class="page-heading">
+            <img class="brand-logo" src="/account/logo.png" width="1254" height="421" alt="TrustSSH">
+            <h1>Your account</h1>
+        </header>
+        <section class="account-section" aria-labelledby="profile-heading">
+            <h2 id="profile-heading">Account details</h2>
+            <dl>
+                <div class="detail-row">
+                    <dt>Email address</dt>
+                    <dd>{{if .Details.Email}}{{.Details.Email}}{{else}}Unavailable{{end}}</dd>
+                </div>
+                <div class="detail-row">
+                    <dt>Email verification</dt>
+                    <dd><span class="verification-status{{if eq .Details.EmailStatus "Verified"}} verified{{else if eq .Details.EmailStatus "Unverified"}} unverified{{end}}">{{.Details.EmailStatus}}</span></dd>
+                </div>
+                {{if and .Details.Username (ne .Details.Username .Details.Subject) (ne .Details.Username .Details.Email)}}
+                <div class="detail-row">
+                    <dt>Username</dt>
+                    <dd>{{.Details.Username}}</dd>
+                </div>
+                {{end}}
+                <div class="detail-row">
+                    <dt>Account ID</dt>
+                    <dd class="identifier">{{.Details.Subject}}</dd>
+                </div>
+                <div class="detail-row">
+                    <dt>Authorised SSH principals</dt>
+                    <dd>{{if .Details.PrincipalsUnavailable}}Unavailable — refresh to retry{{else if .Details.Principals}}{{range $i, $principal := .Details.Principals}}{{if $i}}, {{end}}{{$principal}}{{end}}{{else}}None assigned{{end}}</dd>
+                </div>
+            </dl>
+        </section>
+        <section class="account-section" aria-labelledby="passkeys-heading">
+            <h2 id="passkeys-heading">Passkeys</h2>
+            <a class="button secondary-button link-button" href="/account/passkeys">Manage passkeys</a>
+        </section>
+        <section class="account-section" id="preferences" aria-labelledby="preferences-heading">
+            <h2 id="preferences-heading">SSH preferences</h2>
+            <form method="post" action="/account/preferences">
+                <input type="hidden" name="csrf" value="{{.CSRF}}">
+                <div class="preference-fields">
+                    <div class="detail-row">
+                        <label for="duration-minutes">Default certificate duration</label>
+                        <div class="duration-input">
+                            <input id="duration-minutes" name="duration_minutes" type="number" inputmode="numeric" min="{{if .WholeMinutes}}1{{else}}0{{end}}" step="{{if .WholeMinutes}}1{{else}}any{{end}}" value="{{.DurationMinutes}}" required>
+                            <span>minutes</span>
+                        </div>
+                    </div>
+                    <div class="detail-row">
+                        <label for="set-default-key">Use TrustSSH as default SSH key</label>
+                        <select id="set-default-key" name="set_default_key">
+                            <option value="true" {{if .SetDefaultKey}}selected{{end}}>Enabled</option>
+                            <option value="false" {{if not .SetDefaultKey}}selected{{end}}>Disabled</option>
+                        </select>
+                    </div>
+                </div>
+                {{if .Saved}}<p class="preference-message success" role="status">SSH preferences saved.</p>{{end}}
+                {{if .PreferenceError}}<p class="preference-message error" role="alert">{{.PreferenceError}}</p>{{end}}
+                <button type="submit" class="button save-button">Save preferences</button>
+            </form>
+        </section>
+        <footer>
+            <form method="post" action="/account/close">
+                <input type="hidden" name="csrf" value="{{.CSRF}}">
+                <button type="submit" class="button secondary-button">Close portal</button>
+            </form>
+            <p>Closes automatically after 15 minutes.</p>
+        </footer>
+    </main>
+</body>
+</html>

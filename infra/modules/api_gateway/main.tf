@@ -6,8 +6,8 @@ resource "aws_apigatewayv2_api" "this" {
 
   cors_configuration {
     allow_headers = ["authorization", "content-type"]
-    allow_methods = ["POST", "OPTIONS"]
-    allow_origins = ["http://localhost:8765"]
+    allow_methods = ["GET", "POST", "OPTIONS"]
+    allow_origins = ["http://localhost:8765", "http://127.0.0.1:8765"]
     max_age       = 300
   }
 
@@ -43,6 +43,22 @@ resource "aws_apigatewayv2_route" "issue_cert" {
   authorizer_id      = aws_apigatewayv2_authorizer.cognito.id
 }
 
+resource "aws_apigatewayv2_integration" "principals" {
+  api_id                 = aws_apigatewayv2_api.this.id
+  integration_type       = "AWS_PROXY"
+  integration_uri        = var.principals_invoke_arn
+  payload_format_version = "2.0"
+}
+
+resource "aws_apigatewayv2_route" "me_principals" {
+  api_id               = aws_apigatewayv2_api.this.id
+  route_key            = "GET /me/principals"
+  target               = "integrations/${aws_apigatewayv2_integration.principals.id}"
+  authorization_type   = "JWT"
+  authorizer_id        = aws_apigatewayv2_authorizer.cognito.id
+  authorization_scopes = ["aws.cognito.signin.user.admin"]
+}
+
 resource "aws_apigatewayv2_stage" "default" {
   api_id      = aws_apigatewayv2_api.this.id
   name        = "$default"
@@ -59,4 +75,12 @@ resource "aws_lambda_permission" "api_gateway" {
   function_name = var.signer_function_name
   principal     = "apigateway.amazonaws.com"
   source_arn    = "${aws_apigatewayv2_api.this.execution_arn}/*/*"
+}
+
+resource "aws_lambda_permission" "principals" {
+  statement_id  = "AllowGetPrincipalsFromApiGateway"
+  action        = "lambda:InvokeFunction"
+  function_name = var.principals_function_name
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "${aws_apigatewayv2_api.this.execution_arn}/${aws_apigatewayv2_stage.default.name}/GET/me/principals"
 }

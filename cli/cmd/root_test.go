@@ -1,9 +1,6 @@
 package cmd
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -110,157 +107,48 @@ func TestUsageTextIncludesLongDurationFlag(t *testing.T) {
 	}
 }
 
-func TestParseMinutesToSeconds(t *testing.T) {
-	got, err := parseMinutesToSeconds("25")
-	if err != nil {
-		t.Fatalf("parseMinutesToSeconds returned error: %v", err)
+func TestAccountUsage(t *testing.T) {
+	if !strings.Contains(usageText(), "trustssh account") {
+		t.Fatal("usage text is missing the account command")
 	}
-	if got != 1500 {
-		t.Fatalf("expected 1500 seconds, got %d", got)
+	if err := Execute([]string{"account", "extra"}); err == nil || err.Error() != "usage: trustssh account" {
+		t.Fatalf("unexpected account usage error: %v", err)
 	}
+}
 
-	for _, value := range []string{"0", "-1", "abc", strconv.Itoa(int(^uint(0)>>1)/60 + 1)} {
-		t.Run(value, func(t *testing.T) {
-			if _, err := parseMinutesToSeconds(value); err == nil {
-				t.Fatalf("expected error for %q", value)
+func TestRemovedConfigureOptions(t *testing.T) {
+	for _, args := range [][]string{
+		{"configure", "--default-duration", "45"},
+		{"configure", "--set-default-key", "true"},
+		{"configure", "--passkey-add"},
+		{"configure", "--default-duration"},
+		{"configure", "--set-default-key"},
+		{"configure", "--unknown"},
+		{"configure"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			err := Execute(args)
+			if err == nil || !strings.Contains(err.Error(), "usage: trustssh configure <base-url>") || !strings.Contains(err.Error(), "trustssh account") {
+				t.Fatalf("unexpected configure usage error: %v", err)
 			}
 		})
 	}
 }
 
-func TestParseStrictBool(t *testing.T) {
-	cases := []struct {
-		value string
-		want  bool
-	}{
-		{value: "true", want: true},
-		{value: "false", want: false},
+func TestUsageTextOmitsRemovedConfigureOptions(t *testing.T) {
+	for _, option := range []string{"--default-duration", "--set-default-key", "--passkey-add"} {
+		if strings.Contains(usageText(), option) {
+			t.Fatalf("usage text still contains %s", option)
+		}
 	}
-	for _, tc := range cases {
-		t.Run(tc.value, func(t *testing.T) {
-			got, err := parseStrictBool(tc.value)
-			if err != nil {
-				t.Fatalf("parseStrictBool returned error: %v", err)
-			}
-			if got != tc.want {
-				t.Fatalf("expected %t, got %t", tc.want, got)
-			}
-		})
-	}
-
-	for _, value := range []string{"TRUE", "False", "1", "yes", ""} {
-		t.Run(value, func(t *testing.T) {
-			if _, err := parseStrictBool(value); err == nil {
-				t.Fatalf("expected error for %q", value)
-			}
-		})
-	}
-}
-
-func TestUsageTextIncludesConfigureDefaultDurationFlag(t *testing.T) {
-	if !strings.Contains(usageText(), "trustssh configure --default-duration minutes") {
-		t.Fatalf("usage text should include configure default duration flag, got: %q", usageText())
-	}
-}
-
-func TestUsageTextIncludesConfigureSetDefaultKeyFlag(t *testing.T) {
-	if !strings.Contains(usageText(), "trustssh configure --set-default-key true|false") {
-		t.Fatalf("usage text should include configure set default key flag, got: %q", usageText())
-	}
-}
-
-func TestUsageTextIncludesConfigurePasskeyAddFlag(t *testing.T) {
-	if !strings.Contains(usageText(), "trustssh configure --passkey-add") {
-		t.Fatalf("usage text should include configure passkey add flag, got: %q", usageText())
-	}
-	if strings.Contains(usageText(), "trustssh passkeys add") {
-		t.Fatalf("usage text should not include old passkeys command, got: %q", usageText())
-	}
-}
-
-func TestConfigureDefaultDurationRequiresValue(t *testing.T) {
-	err := Execute([]string{"configure", "--default-duration"})
-	if err == nil {
-		t.Fatal("expected error, got nil")
-	}
-	if !strings.Contains(err.Error(), "trustssh configure --default-duration minutes") {
-		t.Fatalf("expected configure usage error, got: %q", err.Error())
+	if !strings.Contains(usageText(), "trustssh configure <base-url>") {
+		t.Fatal("usage text is missing the configure command")
 	}
 }
 
 func TestOldPasskeysCommandIsRemoved(t *testing.T) {
 	err := Execute([]string{"passkeys", "add"})
-	if err == nil {
-		t.Fatal("expected error, got nil")
-	}
-	if !strings.Contains(err.Error(), `unknown command "passkeys"`) {
-		t.Fatalf("expected unknown command error, got: %q", err.Error())
-	}
-}
-
-func TestConfigureSetDefaultKeyRequiresValue(t *testing.T) {
-	err := Execute([]string{"configure", "--set-default-key"})
-	if err == nil {
-		t.Fatal("expected error, got nil")
-	}
-	if !strings.Contains(err.Error(), "trustssh configure --set-default-key true|false") {
-		t.Fatalf("expected configure usage error, got: %q", err.Error())
-	}
-}
-
-func TestConfigureSetDefaultKeyUpdatesConfigAndSSHConfig(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-
-	if err := Execute([]string{"configure", "--set-default-key", "true"}); err != nil {
-		t.Fatalf("Execute set-default-key true returned error: %v", err)
-	}
-
-	cfgData, err := os.ReadFile(filepath.Join(home, ".trustssh", "config.json"))
-	if err != nil {
-		t.Fatalf("read TrustSSH config: %v", err)
-	}
-	var cfg map[string]bool
-	if err := json.Unmarshal(cfgData, &cfg); err != nil {
-		t.Fatalf("parse TrustSSH config: %v", err)
-	}
-	if !cfg["set_default_key"] {
-		t.Fatal("set_default_key was not saved as true")
-	}
-
-	sshConfigPath := filepath.Join(home, ".ssh", "config")
-	sshConfig, err := os.ReadFile(sshConfigPath)
-	if err != nil {
-		t.Fatalf("read SSH config: %v", err)
-	}
-	if !strings.Contains(string(sshConfig), "IdentityFile ~/.trustssh/id_ed25519") {
-		t.Fatalf("SSH config missing TrustSSH IdentityFile:\n%s", string(sshConfig))
-	}
-	if !strings.Contains(string(sshConfig), "IdentityFile ~/.ssh/id_ed25519") {
-		t.Fatalf("SSH config missing fallback IdentityFile:\n%s", string(sshConfig))
-	}
-
-	if err := Execute([]string{"configure", "--set-default-key", "false"}); err != nil {
-		t.Fatalf("Execute set-default-key false returned error: %v", err)
-	}
-	cfgData, err = os.ReadFile(filepath.Join(home, ".trustssh", "config.json"))
-	if err != nil {
-		t.Fatalf("read TrustSSH config after disable: %v", err)
-	}
-	if err := json.Unmarshal(cfgData, &cfg); err != nil {
-		t.Fatalf("parse TrustSSH config after disable: %v", err)
-	}
-	if cfg["set_default_key"] {
-		t.Fatal("set_default_key was not saved as false")
-	}
-	sshConfig, err = os.ReadFile(sshConfigPath)
-	if err != nil {
-		t.Fatalf("read SSH config after disable: %v", err)
-	}
-	if strings.Contains(string(sshConfig), "IdentityFile ~/.trustssh/id_ed25519") {
-		t.Fatalf("SSH config still contains TrustSSH IdentityFile:\n%s", string(sshConfig))
-	}
-	if strings.Contains(string(sshConfig), "IdentityFile ~/.ssh/id_ed25519") {
-		t.Fatalf("SSH config still contains fallback IdentityFile from managed block:\n%s", string(sshConfig))
+	if err == nil || !strings.Contains(err.Error(), `unknown command "passkeys"`) {
+		t.Fatalf("expected unknown command error, got: %v", err)
 	}
 }

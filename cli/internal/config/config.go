@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -105,19 +106,36 @@ func SetDefaultDurationSeconds(seconds int) error {
 	if seconds <= 0 {
 		return fmt.Errorf("default duration seconds must be positive")
 	}
-	return updateConfigValue("default_duration_seconds", seconds)
+	return updateConfigValues(map[string]any{"default_duration_seconds": seconds})
 }
 
-func SetDefaultKey(enabled bool) error {
-	return updateConfigValue("set_default_key", enabled)
+func SetSSHPreferences(seconds int, enabled bool) error {
+	if seconds <= 0 {
+		return fmt.Errorf("default duration seconds must be positive")
+	}
+	return updateConfigValues(map[string]any{
+		"default_duration_seconds": seconds,
+		"set_default_key":          enabled,
+	})
 }
 
-func updateConfigValue(key string, value any) error {
+func ParseMinutesToSeconds(minutesArg string) (int, error) {
+	minutes, err := strconv.Atoi(minutesArg)
+	if err != nil || minutes <= 0 {
+		return 0, fmt.Errorf("must be a positive integer")
+	}
+	if minutes > int(^uint(0)>>1)/60 {
+		return 0, fmt.Errorf("is too large")
+	}
+	return minutes * 60, nil
+}
+
+func updateConfigValues(updates map[string]any) error {
 	if err := ensureTrustSSHDir(); err != nil {
 		return err
 	}
 
-	values := map[string]any{}
+	values := map[string]json.RawMessage{}
 	path := ConfigPath()
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -130,15 +148,47 @@ func updateConfigValue(key string, value any) error {
 		}
 	}
 
-	values[key] = value
+	if values == nil {
+		values = map[string]json.RawMessage{}
+	}
+	for key, value := range updates {
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			return fmt.Errorf("encode config value: %w", err)
+		}
+		values[key] = encoded
+	}
 	updated, err := json.MarshalIndent(values, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode config: %w", err)
 	}
-	if err := os.WriteFile(path, append(updated, '\n'), 0600); err != nil {
+	// Replace the settings file only after the complete update has been written.
+	if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSymlink != 0 {
+		path, err = filepath.EvalSymlinks(path)
+		if err != nil {
+			return fmt.Errorf("resolve config path: %w", err)
+		}
+	}
+	file, err := os.CreateTemp(filepath.Dir(path), ".config-*")
+	if err != nil {
+		return fmt.Errorf("create temporary config: %w", err)
+	}
+	defer os.Remove(file.Name())
+	if err := file.Chmod(0600); err != nil {
+		file.Close()
+		return fmt.Errorf("set config permissions: %w", err)
+	}
+	if _, err := file.Write(append(updated, '\n')); err != nil {
+		file.Close()
 		return fmt.Errorf("write config: %w", err)
 	}
-	return os.Chmod(path, 0600)
+	if err := file.Close(); err != nil {
+		return fmt.Errorf("close config: %w", err)
+	}
+	if err := os.Rename(file.Name(), path); err != nil {
+		return fmt.Errorf("replace config: %w", err)
+	}
+	return nil
 }
 
 func TrustSSHDir() string {

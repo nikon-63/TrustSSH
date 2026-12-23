@@ -21,12 +21,10 @@ Run it directly:
 
 ```bash
 ./trustssh configure https://trustssh.demo.com
-./trustssh configure --default-duration 30
-./trustssh configure --set-default-key true
-./trustssh configure --passkey-add
 ./trustssh login
 ./trustssh login -d 30
 ./trustssh logout
+./trustssh account
 ```
 
 ## Install on PATH
@@ -87,7 +85,7 @@ You can also create `~/.trustssh/config.json` manually from Terraform outputs:
   "region": "eu-west-2",
   "cognito_domain": "https://trustssh-cli.auth.eu-west-2.amazoncognito.com",
   "client_id": "the-cognito-client-id",
-  "redirect_uri": "http://localhost:8765/callback",
+  "redirect_uri": "http://127.0.0.1:8765/callback",
   "api_base_url": "https://trustssh.demo.com",
   "default_duration_seconds": 1800,
   "set_default_key": true
@@ -127,46 +125,15 @@ Map them into `config.json`:
 
 `cli_config_url` is the static config document fetched by `trustssh configure`.
 
-## Configure CLI Settings
+## SSH Preferences
 
-The `configure` command can fetch the generated backend config and update local settings in `~/.trustssh/config.json`.
+Open the account portal with `trustssh account` and edit the SSH preferences. The portal accepts a default certificate duration in minutes and a choice of whether to use TrustSSH's SSH key by default.
 
-Fetch the generated config:
-
-```bash
-trustssh configure https://trustssh.demo.com
-```
-
-Set the default certificate duration. The command accepts minutes and writes seconds to `default_duration_seconds`:
-
-```bash
-trustssh configure --default-duration 45
-```
-
-This writes:
+For example, saving a 45-minute duration and enabling the default key writes the following settings in `~/.trustssh/config.json`.
 
 ```json
 {
-  "default_duration_seconds": 2700
-}
-```
-
-Set whether TrustSSH should make `~/.trustssh/id_ed25519` the default SSH key for normal SSH usage:
-
-```bash
-trustssh configure --set-default-key true
-```
-
-Use `false` to leave the user's default SSH key configuration unchanged:
-
-```bash
-trustssh configure --set-default-key false
-```
-
-The command writes the boolean value to:
-
-```json
-{
+  "default_duration_seconds": 2700,
   "set_default_key": true
 }
 ```
@@ -205,7 +172,7 @@ The CLI will:
 
 ```text
 1. Open Cognito managed login in your browser.
-2. Receive the localhost callback on http://localhost:8765/callback.
+2. Receive the loopback callback on http://127.0.0.1:8765/callback.
 3. Exchange the auth code for Cognito tokens using PKCE.
 4. Save tokens to ~/.trustssh/tokens.json.
 5. Create or reuse ~/.trustssh/id_ed25519.
@@ -213,16 +180,7 @@ The CLI will:
 7. Save the returned certificate to ~/.trustssh/id_ed25519-cert.pub.
 ```
 
-## Passkey Enrollment
-
-To add a passkey, run:
-
-```bash
-trustssh configure --passkey-add
-```
-
-This opens the Cognito managed login passkey enrollment page using the
-client ID and redirect URI from ~/.trustssh/config.json.
+## Local Files
 
 Expected local files:
 
@@ -244,6 +202,26 @@ id_ed25519                  0600
 id_ed25519.pub              0644
 id_ed25519-cert.pub         0644
 ```
+
+## Account Portal
+
+To access the account portal, run:
+
+```bash 
+trustssh account
+```
+
+Sign in through Cognito to view your account details and edit your local SSH preferences. The account portal uses the configured loopback callback address and requests the account management OAuth scope (`aws.cognito.signin.user.admin`).
+
+The read-only account details are retrieved from Cognito whenever the account page is loaded. They include the account ID, email address, verification status and username where applicable. The portal uses the signed-in user's access token for this request.
+
+The Account details section also displays authorised SSH principals retrieved from `GET /me/principals` on every page load. Only administrators can modify the user's mapping.
+
+Select **Manage passkeys** to list registered passkeys, view their registration dates, register a new passkey through Cognito managed login, or remove a passkey after confirmation. The portal returns to the passkey list after enrolment and verifies that a new credential is registered to the signed-in account.
+
+Set the default certificate duration in minutes and choose whether to use TrustSSH as your default SSH key. Select **Save preferences** to persist these settings in `~/.trustssh/config.json`. Changing the key preference adds or removes the TrustSSH managed block in `~/.ssh/config`.
+
+Select **Close portal** or press Ctrl+C to close the server. The portal also closes automatically after 15 minutes.
 
 ## Logout
 
