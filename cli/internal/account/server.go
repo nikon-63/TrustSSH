@@ -26,6 +26,8 @@ const (
 	sessionCookie  = "trustssh_account"
 )
 
+//go:generate cp ../../../images/logo.png web/logo.png
+//go:generate cp ../../../infra/modules/cognito_auth_domain/branding/assets/background.png web/background.png
 //go:embed web/*
 var assets embed.FS
 
@@ -118,7 +120,7 @@ func callbackURL(raw string) (*url.URL, error) {
 		return nil, errors.New("account callback URL must use an HTTP loopback address and port")
 	}
 	if redirect.User != nil || redirect.RawQuery != "" || redirect.Fragment != "" ||
-		redirect.Path == "" || redirect.Path == "/account" || redirect.Path == "/account/style.css" || redirect.Path == "/account/close" ||
+		redirect.Path == "" || redirect.Path == "/account" || strings.HasPrefix(redirect.Path, "/account/") ||
 		strings.ContainsAny(redirect.Path, "{} \t\r\n") {
 		return nil, errors.New("invalid account callback path")
 	}
@@ -140,16 +142,18 @@ func (p *portal) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+p.redirect.Path, p.callback)
 	mux.HandleFunc("GET /account", p.account)
-	mux.HandleFunc("GET /account/style.css", func(w http.ResponseWriter, r *http.Request) {
-		http.ServeFileFS(w, r, assets, "web/style.css")
-	})
+	for _, name := range []string{"style.css", "logo.png", "background.png"} {
+		mux.HandleFunc("GET /account/"+name, func(w http.ResponseWriter, r *http.Request) {
+			http.ServeFileFS(w, r, assets, "web/"+name)
+		})
+	}
 	mux.HandleFunc("POST /account/close", p.closeAccount)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 		if r.Host != p.redirect.Host {
 			http.Error(w, "Invalid portal host.", http.StatusForbidden)
 			return

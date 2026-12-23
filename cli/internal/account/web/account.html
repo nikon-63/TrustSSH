@@ -7,21 +7,12 @@
     <link rel="stylesheet" href="/account/style.css">
 </head>
 <body>
-    <header class="topbar">
-        <div class="bar-inner">
-            <a class="brand" href="/account">Trust<span>SSH</span></a>
-            <form method="post" action="/account/close">
-                <input type="hidden" name="csrf" value="{{.CSRF}}">
-                <button type="submit" class="button">Close portal</button>
-            </form>
-        </div>
-    </header>
-    <main>
-        <div class="page-heading">
+    <main class="account-panel">
+        <header class="page-heading">
+            <img class="brand-logo" src="/account/logo.png" width="1254" height="421" alt="TrustSSH">
             <h1>Your account</h1>
-            <p>Signed in through TrustSSH.</p>
-        </div>
-        <section class="card" aria-labelledby="profile-heading">
+        </header>
+        <section class="account-section" aria-labelledby="profile-heading">
             <h2 id="profile-heading">Account details</h2>
             <dl>
                 <div class="detail-row">
@@ -34,7 +25,7 @@
                 </div>
             </dl>
         </section>
-        <section class="card" aria-labelledby="preferences-heading">
+        <section class="account-section" aria-labelledby="preferences-heading">
             <h2 id="preferences-heading">SSH preferences</h2>
             <dl>
                 <div class="detail-row">
@@ -43,11 +34,17 @@
                 </div>
                 <div class="detail-row">
                     <dt>Use TrustSSH as default SSH key</dt>
-                    <dd>{{if .SetDefaultKey}}Enabled{{else}}Disabled{{end}}</dd>
+                    <dd>{{if .SetDefaultKey}}<span class="setting-status enabled">Enabled</span>{{else}}<span class="setting-status">Disabled</span>{{end}}</dd>
                 </div>
             </dl>
         </section>
-        <footer>Local account session · Closes automatically after 15 minutes.</footer>
+        <footer>
+            <form method="post" action="/account/close">
+                <input type="hidden" name="csrf" value="{{.CSRF}}">
+                <button type="submit" class="button">Close portal</button>
+            </form>
+            <p>Closes automatically after 15 minutes.</p>
+        </footer>
     </main>
 </body>
 </html>

@@ -91,6 +91,15 @@ func TestAccountPortal(t *testing.T) {
 	if stylesheet.Code != http.StatusOK || !strings.HasPrefix(stylesheet.Header().Get("Content-Type"), "text/css") {
 		t.Fatalf("portal styles were not served: %d", stylesheet.Code)
 	}
+	for _, path := range []string{"/account/logo.png", "/account/background.png"} {
+		asset := request(http.MethodGet, path, "", nil, "")
+		if asset.Code != http.StatusOK || asset.Header().Get("Content-Type") != "image/png" {
+			t.Fatalf("branding asset %s was not served: %d", path, asset.Code)
+		}
+	}
+	if !strings.Contains(page.Header().Get("Content-Security-Policy"), "img-src 'self'") {
+		t.Fatal("account page prevents embedded branding images from loading")
+	}
 	if _, err := os.Stat(config.TokensPath()); !os.IsNotExist(err) {
 		t.Fatalf("account login created a local SSH token file: %v", err)
 	}
