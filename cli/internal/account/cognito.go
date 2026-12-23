@@ -11,10 +11,12 @@ import (
 )
 
 type accountDetails struct {
-	Subject     string
-	Email       string
-	Username    string
-	EmailStatus string
+	Subject               string
+	Email                 string
+	Username              string
+	EmailStatus           string
+	Principals            []string
+	PrincipalsUnavailable bool
 }
 
 func newCognitoClient(region string) *cognitoidentityprovider.Client {

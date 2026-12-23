@@ -33,6 +33,10 @@
                     <dt>Account ID</dt>
                     <dd class="identifier">{{.Details.Subject}}</dd>
                 </div>
+                <div class="detail-row">
+                    <dt>Authorised SSH principals</dt>
+                    <dd>{{if .Details.PrincipalsUnavailable}}Unavailable — refresh to retry{{else if .Details.Principals}}{{range $i, $principal := .Details.Principals}}{{if $i}}, {{end}}{{$principal}}{{end}}{{else}}None assigned{{end}}</dd>
+                </div>
             </dl>
         </section>
         <section class="account-section" aria-labelledby="passkeys-heading">

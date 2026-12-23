@@ -27,7 +27,24 @@ func TestAccountPortal(t *testing.T) {
 	claims := base64.RawURLEncoding.EncodeToString([]byte(`{"sub":"user-123","email":"old@example.com"}`))
 	var unverified atomic.Bool
 	var mismatchedSubject atomic.Bool
+	var noPrincipals, unavailablePrincipals atomic.Bool
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/me/principals" {
+			if r.Method != http.MethodGet || r.Header.Get("Authorization") != "Bearer secret-access-token" || r.URL.RawQuery != "" {
+				http.Error(w, "invalid principals request", http.StatusBadRequest)
+				return
+			}
+			if unavailablePrincipals.Load() {
+				http.Error(w, "lookup failed", http.StatusBadGateway)
+				return
+			}
+			principals := []string{"ubuntu", "developer"}
+			if noPrincipals.Load() {
+				principals = []string{}
+			}
+			_ = json.NewEncoder(w).Encode(map[string][]string{"principals": principals})
+			return
+		}
 		if r.Header.Get("X-Amz-Target") == "AWSCognitoIdentityProviderService.GetUser" {
 			var input cognitoidentityprovider.GetUserInput
 			if r.Method != http.MethodPost || json.NewDecoder(r.Body).Decode(&input) != nil || aws.ToString(input.AccessToken) != "secret-access-token" || r.Header.Get("Authorization") != "" {
@@ -69,7 +86,7 @@ func TestAccountPortal(t *testing.T) {
 		CognitoDomain:          provider.URL,
 		ClientID:               "client",
 		RedirectURI:            "http://localhost:8765/callback",
-		APIBaseURL:             "https://trustssh.example.com",
+		APIBaseURL:             provider.URL,
 		DefaultDurationSeconds: 1800,
 	}
 	if err := config.Save(cfg); err != nil {
@@ -139,6 +156,19 @@ func TestAccountPortal(t *testing.T) {
 		t.Fatalf("account details did not refresh: %d", page.Code)
 	}
 	unverified.Store(false)
+	if !strings.Contains(page.Body.String(), "ubuntu, developer") {
+		t.Fatal("authorised principals missing from account details")
+	}
+	noPrincipals.Store(true)
+	if page := request(http.MethodGet, "/account", "", cookie, ""); page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "None assigned") {
+		t.Fatal("empty principal list was not displayed")
+	}
+	noPrincipals.Store(false)
+	unavailablePrincipals.Store(true)
+	if page := request(http.MethodGet, "/account", "", cookie, ""); page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "Unavailable — refresh to retry") || strings.Contains(page.Body.String(), "ubuntu, developer") {
+		t.Fatal("principal lookup failure was not displayed correctly")
+	}
+	unavailablePrincipals.Store(false)
 	mismatchedSubject.Store(true)
 	if page := request(http.MethodGet, "/account", "", cookie, ""); page.Code != http.StatusForbidden || strings.Contains(page.Body.String(), "another-user") {
 		t.Fatalf("mismatched account details response: %d", page.Code)

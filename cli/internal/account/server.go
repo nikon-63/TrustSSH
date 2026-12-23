@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider"
+	"github.com/nikon-63/TrustSSH/cli/internal/api"
 	"github.com/nikon-63/TrustSSH/cli/internal/auth"
 	"github.com/nikon-63/TrustSSH/cli/internal/config"
 	"github.com/nikon-63/TrustSSH/cli/internal/sshconfig"
@@ -257,6 +258,8 @@ func (p *portal) account(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Cognito account did not match the signed-in user.", http.StatusForbidden)
 		return
 	}
+	details.Principals, err = api.GetPrincipals(r.Context(), p.cfg, user.accessToken)
+	details.PrincipalsUnavailable = err != nil
 	p.mu.Lock()
 	if p.user == nil {
 		p.mu.Unlock()

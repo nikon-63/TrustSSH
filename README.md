@@ -138,7 +138,7 @@ It does **not** remove the SSH key pair.
 
 ### `trustssh account`
 
-Opens the local browser portal and authenticates through Cognito. The portal displays your current Cognito account ID, email address, email verification status and username where applicable. It also allows you to manage registered passkeys, change the default certificate duration and choose whether TrustSSH is used as your default SSH key.
+Opens the local browser portal and authenticates through Cognito. The portal displays your current Cognito account ID, email address, email verification status, username where applicable and authorised SSH principals. It also allows you to manage registered passkeys, change the default certificate duration and choose whether TrustSSH is used as your default SSH key.
 
 Select **Manage passkeys** to view registered passkeys, including their names and registration dates. Choose **Add passkey** to register through Cognito's managed login page, or select a passkey to remove and confirm the removal.
 

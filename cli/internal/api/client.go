@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -27,6 +28,36 @@ type IssueCertificateResponse struct {
 type errorResponse struct {
 	Error   string `json:"error"`
 	Message string `json:"message"`
+}
+
+func GetPrincipals(ctx context.Context, cfg config.Config, accessToken string) ([]string, error) {
+	endpoint := strings.TrimRight(cfg.APIBaseURL, "/") + "/me/principals"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, fmt.Errorf("create principals request: %w", err)
+	}
+	req.Header.Set("Authorization", "Bearer "+accessToken)
+	client := &http.Client{Timeout: 8 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("request principals: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("principals request failed: status %d", resp.StatusCode)
+	}
+	var result struct {
+		Principals []string `json:"principals"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&result); err != nil {
+		return nil, fmt.Errorf("parse principals response: %w", err)
+	}
+	if result.Principals == nil {
+		return nil, fmt.Errorf("principals response did not include a list")
+	}
+	return result.Principals, nil
 }
 
 func IssueCertificate(cfg config.Config, accessToken string, request IssueCertificateRequest) (IssueCertificateResponse, error) {
