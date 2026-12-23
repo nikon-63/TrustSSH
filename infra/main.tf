@@ -49,7 +49,7 @@ module "cognito" {
   user_pool_name         = var.cognito_user_pool_name
   app_client_name        = var.cognito_app_client_name
   cognito_domain_prefix  = var.cognito_domain_prefix
-  callback_urls          = [var.callback_url]
+  callback_urls          = distinct([var.callback_url, "http://localhost:8765/callback"])
   logout_urls            = [var.logout_url]
   access_token_validity  = var.cognito_access_token_validity_minutes
   id_token_validity      = var.cognito_id_token_validity_minutes

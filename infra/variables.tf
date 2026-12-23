@@ -31,7 +31,7 @@ variable "cognito_domain_prefix" {
 variable "callback_url" {
   description = "Loopback callback URL used by the CLI OAuth flow."
   type        = string
-  default     = "http://localhost:8765/callback"
+  default     = "http://127.0.0.1:8765/callback"
 }
 
 variable "logout_url" {

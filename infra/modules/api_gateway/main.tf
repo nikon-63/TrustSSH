@@ -7,7 +7,7 @@ resource "aws_apigatewayv2_api" "this" {
   cors_configuration {
     allow_headers = ["authorization", "content-type"]
     allow_methods = ["POST", "OPTIONS"]
-    allow_origins = ["http://localhost:8765"]
+    allow_origins = ["http://localhost:8765", "http://127.0.0.1:8765"]
     max_age       = 300
   }
 
