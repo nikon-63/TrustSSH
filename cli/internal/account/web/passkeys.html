@@ -30,6 +30,7 @@
         {{else}}
         {{if .Notice}}<p class="preference-message success" role="status">{{.Notice}}</p>{{end}}
         {{if .Error}}<p class="preference-message error" role="alert">{{.Error}}</p>{{end}}
+        <p class="passkey-explanation">Federated users cannot manage passkeys in TrustSSH. Please manage your passkeys through your identity provider.</p>
         {{if .ListFailed}}
         <a class="button link-button save-button" href="/account/passkeys">Retry</a>
         {{else}}
