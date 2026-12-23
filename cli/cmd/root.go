@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 	"strconv"
+	"strings"
 )
 
 var Version = "dev"
@@ -14,19 +15,10 @@ func Execute(args []string) error {
 
 	switch args[0] {
 	case "configure":
-		if len(args) == 3 && args[1] == "--default-duration" {
-			return ConfigureDefaultDuration(args[2])
+		if len(args) != 2 || strings.HasPrefix(args[1], "-") {
+			return fmt.Errorf("usage: trustssh configure <base-url>\nUse trustssh account to manage SSH preferences and passkeys.")
 		}
-		if len(args) == 3 && args[1] == "--set-default-key" {
-			return ConfigureSetDefaultKey(args[2])
-		}
-		if len(args) == 2 && args[1] == "--passkey-add" {
-			return PasskeysAdd()
-		}
-		if len(args) == 2 && args[1] != "--default-duration" && args[1] != "--set-default-key" {
-			return Configure(args[1])
-		}
-		return configureUsageError()
+		return Configure(args[1])
 	case "login":
 		durationSeconds, err := parseLoginDuration(args[1:])
 		if err != nil {
@@ -58,18 +50,11 @@ func usage() error {
 func usageText() string {
 	return fmt.Sprintf(`Usage:
   trustssh configure <base-url>
-  trustssh configure --default-duration minutes
-  trustssh configure --set-default-key true|false
-  trustssh configure --passkey-add
   trustssh login [-d|--duration minutes]
   trustssh logout
   trustssh account
 
 Version: %s`, Version)
-}
-
-func configureUsageError() error {
-	return fmt.Errorf("usage: trustssh configure <base-url>\n       trustssh configure --default-duration minutes\n       trustssh configure --set-default-key true|false\n       trustssh configure --passkey-add")
 }
 
 func parseLoginDuration(args []string) (int, error) {

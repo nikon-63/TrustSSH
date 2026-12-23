@@ -21,9 +21,6 @@ Run it directly:
 
 ```bash
 ./trustssh configure https://trustssh.demo.com
-./trustssh configure --default-duration 30
-./trustssh configure --set-default-key true
-./trustssh configure --passkey-add
 ./trustssh login
 ./trustssh login -d 30
 ./trustssh logout
@@ -128,46 +125,15 @@ Map them into `config.json`:
 
 `cli_config_url` is the static config document fetched by `trustssh configure`.
 
-## Configure CLI Settings
+## SSH Preferences
 
-The `configure` command can fetch the generated backend config and update local settings in `~/.trustssh/config.json`.
+Open the account portal with `trustssh account` and edit the SSH preferences. The portal accepts a default certificate duration in minutes and a choice of whether to use TrustSSH's SSH key by default.
 
-Fetch the generated config:
-
-```bash
-trustssh configure https://trustssh.demo.com
-```
-
-Set the default certificate duration. The command accepts minutes and writes seconds to `default_duration_seconds`:
-
-```bash
-trustssh configure --default-duration 45
-```
-
-This writes:
+For example, saving a 45-minute duration and enabling the default key writes the following settings in `~/.trustssh/config.json`.
 
 ```json
 {
-  "default_duration_seconds": 2700
-}
-```
-
-Set whether TrustSSH should make `~/.trustssh/id_ed25519` the default SSH key for normal SSH usage:
-
-```bash
-trustssh configure --set-default-key true
-```
-
-Use `false` to leave the user's default SSH key configuration unchanged:
-
-```bash
-trustssh configure --set-default-key false
-```
-
-The command writes the boolean value to:
-
-```json
-{
+  "default_duration_seconds": 2700,
   "set_default_key": true
 }
 ```
@@ -214,16 +180,7 @@ The CLI will:
 7. Save the returned certificate to ~/.trustssh/id_ed25519-cert.pub.
 ```
 
-## Passkey Enrollment
-
-To add a passkey, run:
-
-```bash
-trustssh configure --passkey-add
-```
-
-This opens the Cognito managed login passkey enrollment page using the
-client ID and redirect URI from ~/.trustssh/config.json.
+## Local Files
 
 Expected local files:
 

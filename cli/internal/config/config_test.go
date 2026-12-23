@@ -6,8 +6,26 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 )
+
+func TestParseMinutesToSeconds(t *testing.T) {
+	got, err := ParseMinutesToSeconds("25")
+	if err != nil {
+		t.Fatalf("ParseMinutesToSeconds returned error: %v", err)
+	}
+	if got != 1500 {
+		t.Fatalf("expected 1500 seconds, got %d", got)
+	}
+	for _, value := range []string{"0", "-1", "abc", strconv.Itoa(int(^uint(0)>>1)/60 + 1)} {
+		t.Run(value, func(t *testing.T) {
+			if _, err := ParseMinutesToSeconds(value); err == nil {
+				t.Fatalf("expected error for %q", value)
+			}
+		})
+	}
+}
 
 func TestConfigValidateRequiresRequiredFields(t *testing.T) {
 	cfg := Config{}
@@ -159,7 +177,7 @@ func TestSetDefaultDurationSecondsPreservesExistingConfig(t *testing.T) {
 	}
 }
 
-func TestSetDefaultKeyPreservesExistingConfig(t *testing.T) {
+func TestSetSSHPreferencesPreservesExistingConfig(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	if err := os.MkdirAll(filepath.Join(home, ".trustssh"), 0700); err != nil {
@@ -176,8 +194,8 @@ func TestSetDefaultKeyPreservesExistingConfig(t *testing.T) {
 		t.Fatalf("write config: %v", err)
 	}
 
-	if err := SetDefaultKey(true); err != nil {
-		t.Fatalf("SetDefaultKey returned error: %v", err)
+	if err := SetSSHPreferences(2700, true); err != nil {
+		t.Fatalf("SetSSHPreferences returned error: %v", err)
 	}
 
 	cfg, err := Load()
@@ -187,7 +205,7 @@ func TestSetDefaultKeyPreservesExistingConfig(t *testing.T) {
 	if cfg.Region != "eu-west-2" {
 		t.Fatalf("Region = %q", cfg.Region)
 	}
-	if cfg.DefaultDurationSeconds != 1800 {
+	if cfg.DefaultDurationSeconds != 2700 {
 		t.Fatalf("DefaultDurationSeconds = %d", cfg.DefaultDurationSeconds)
 	}
 	if !cfg.SetDefaultKey {

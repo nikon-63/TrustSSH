@@ -109,10 +109,6 @@ func SetDefaultDurationSeconds(seconds int) error {
 	return updateConfigValues(map[string]any{"default_duration_seconds": seconds})
 }
 
-func SetDefaultKey(enabled bool) error {
-	return updateConfigValues(map[string]any{"set_default_key": enabled})
-}
-
 func SetSSHPreferences(seconds int, enabled bool) error {
 	if seconds <= 0 {
 		return fmt.Errorf("default duration seconds must be positive")

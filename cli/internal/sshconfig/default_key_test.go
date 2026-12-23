@@ -24,7 +24,7 @@ func TestDefaultKeyPreferenceRestoresSSHConfigWhenConfigSaveFails(t *testing.T) 
 	if err := os.WriteFile(config.ConfigPath(), []byte("invalid JSON"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := SetDefaultKeyPreference(false); err == nil {
+	if err := updateDefaultKey(1800, false); err == nil {
 		t.Fatal("expected an error saving the preference")
 	}
 	after, err := os.ReadFile(ConfigPath())

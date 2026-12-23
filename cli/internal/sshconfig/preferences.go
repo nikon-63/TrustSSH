@@ -9,12 +9,6 @@ import (
 	"github.com/nikon-63/TrustSSH/cli/internal/sshkeys"
 )
 
-func SetDefaultKeyPreference(enabled bool) error {
-	return updateDefaultKey(enabled, func() error {
-		return config.SetDefaultKey(enabled)
-	})
-}
-
 func SavePreferences(seconds int, enabled bool) error {
 	if seconds <= 0 {
 		return errors.New("default duration seconds must be positive")
@@ -26,12 +20,10 @@ func SavePreferences(seconds int, enabled bool) error {
 	if current.SetDefaultKey == enabled {
 		return config.SetDefaultDurationSeconds(seconds)
 	}
-	return updateDefaultKey(enabled, func() error {
-		return config.SetSSHPreferences(seconds, enabled)
-	})
+	return updateDefaultKey(seconds, enabled)
 }
 
-func updateDefaultKey(enabled bool, save func() error) error {
+func updateDefaultKey(seconds int, enabled bool) error {
 	path := ConfigPath()
 	previous, err := os.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
@@ -61,7 +53,7 @@ func updateDefaultKey(enabled bool, save func() error) error {
 		err = RemoveDefaultKey()
 	}
 	if err == nil {
-		err = save()
+		err = config.SetSSHPreferences(seconds, enabled)
 	}
 	if err == nil {
 		return nil

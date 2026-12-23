@@ -49,7 +49,7 @@ func TestConfigureWarnsWhenOverwritingExistingLocalConfig(t *testing.T) {
 	defer server.Close()
 
 	output := captureStdout(t, func() {
-		if err := Configure(server.URL); err != nil {
+		if err := Execute([]string{"configure", server.URL}); err != nil {
 			t.Fatalf("Configure returned error: %v", err)
 		}
 	})
